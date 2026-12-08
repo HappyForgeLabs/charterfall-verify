@@ -1,0 +1,506 @@
+{
+ "description": "Shared vectors for the text rules of spec/PROTOCOL.md section 12.1. Each vector: the field (which sets the length and newline limits), the value, and rule: the first rule of 12.1 the value breaks, or null when it is accepted. The blocklist is spec/vectors/blocklist-test.txt (placeholder terms; the world's own list is operator policy). folds: foldText(in) must equal out. Loaded by test/text-rules-vectors.test.ts (src/moderation.ts) and verifier-py/test_security_text.py (verifier-py/verify.py), so the two rules cannot drift. Non-ASCII is written as escapes on purpose.",
+ "folds": [
+  {
+   "in": "Ab\u3000 \n C",
+   "out": "ab c",
+   "note": "white space runs become one space"
+  },
+  {
+   "in": "A\u3002B\uff0eC\uff61D",
+   "out": "a.b.c.d",
+   "note": "IDNA label separators become dots"
+  },
+  {
+   "in": "\ud83d\ude00\ufe0fx",
+   "out": "\ud83d\ude00x",
+   "note": "ignorables are removed"
+  },
+  {
+   "in": "\uff21\uff22\uff23",
+   "out": "abc",
+   "note": "NFKC then lower case"
+  },
+  {
+   "in": "zz\u200bblocked",
+   "out": "zzblocked",
+   "note": "zero width space removed"
+  }
+ ],
+ "vectors": [
+  {
+   "field": "text",
+   "value": "Enable the dock before the surge arrives.",
+   "rule": null,
+   "note": "plain text"
+  },
+  {
+   "field": "text",
+   "value": "example.company",
+   "rule": null,
+   "note": "a letter follows the TLD: not a link"
+  },
+  {
+   "field": "text",
+   "value": "example.com\u00e9",
+   "rule": null,
+   "note": "52 H5: a non-ASCII letter follows the TLD"
+  },
+  {
+   "field": "text",
+   "value": "a.com\u0663",
+   "rule": null,
+   "note": "52 H5: an Arabic-Indic digit follows the TLD"
+  },
+  {
+   "field": "text",
+   "value": "th\u00e9\u00e2tre.com",
+   "rule": null,
+   "note": "52 H5: a non-ASCII letter before the ASCII label cuts it"
+  },
+  {
+   "field": "text",
+   "value": "\u00e9www.example",
+   "rule": null,
+   "note": "52 H5: www. preceded by a letter"
+  },
+  {
+   "field": "text",
+   "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com",
+   "rule": null,
+   "note": "52 H5: a 64 character label is not a label"
+  },
+  {
+   "field": "text",
+   "value": "version 1.2.3 of the charter",
+   "rule": null,
+   "note": "dots between digits, no TLD"
+  },
+  {
+   "field": "text",
+   "value": "example.zz and pre.fix",
+   "rule": null,
+   "note": "unlisted TLDs"
+  },
+  {
+   "field": "text",
+   "value": "zzblockedtestterms",
+   "rule": null,
+   "note": "a letter after a listed term defeats the match"
+  },
+  {
+   "field": "text",
+   "value": "xzzblockedtestterm",
+   "rule": null,
+   "note": "a letter before a listed term defeats the match"
+  },
+  {
+   "field": "text",
+   "value": "zzblockedtestterm_x",
+   "rule": null,
+   "note": "an underscore after a listed term defeats the match"
+  },
+  {
+   "field": "text",
+   "value": "1zzblockedtestterm",
+   "rule": null,
+   "note": "a digit before a listed term defeats the match"
+  },
+  {
+   "field": "text",
+   "value": "xzzblocked test phrase",
+   "rule": null,
+   "note": "a letter before a listed phrase defeats the match"
+  },
+  {
+   "field": "text",
+   "value": "\ud83d\ude00\ufe0f well met",
+   "rule": null,
+   "note": "U+FE0F directly after an emoji base is allowed"
+  },
+  {
+   "field": "text",
+   "value": "\u2600\ufe0f sun",
+   "rule": null,
+   "note": "U+FE0F after U+2600 is allowed"
+  },
+  {
+   "field": "text",
+   "value": "zzblocked\ud83d\ude00\ufe0ftestterm",
+   "rule": null,
+   "note": "an emoji with U+FE0F between two halves of a term is not the term"
+  },
+  {
+   "field": "title",
+   "value": "Town of Pier Nine",
+   "rule": null,
+   "note": "plain title"
+  },
+  {
+   "field": "text",
+   "value": "example.com",
+   "rule": "link",
+   "note": "bare domain"
+  },
+  {
+   "field": "text",
+   "value": "a@example.org",
+   "rule": "link",
+   "note": "domain after an at sign"
+  },
+  {
+   "field": "text",
+   "value": "EXAMPLE.COM",
+   "rule": "link",
+   "note": "capitals"
+  },
+  {
+   "field": "text",
+   "value": "\uff45\uff58\uff41\uff4d\uff50\uff4c\uff45\uff0e\uff43\uff4f\uff4d",
+   "rule": "link",
+   "note": "full width letters and full width full stop"
+  },
+  {
+   "field": "text",
+   "value": "example\u3002com",
+   "rule": "link",
+   "note": "52 L2: U+3002 ideographic full stop"
+  },
+  {
+   "field": "text",
+   "value": "example\uff0ecom",
+   "rule": "link",
+   "note": "52 L2: U+FF0E full width full stop"
+  },
+  {
+   "field": "text",
+   "value": "example\uff61com",
+   "rule": "link",
+   "note": "52 L2: U+FF61 halfwidth ideographic full stop"
+  },
+  {
+   "field": "text",
+   "value": "www\u3002example",
+   "rule": "link",
+   "note": "www with an ideographic full stop"
+  },
+  {
+   "field": "text",
+   "value": "www.example",
+   "rule": "link",
+   "note": "www. at the start"
+  },
+  {
+   "field": "text",
+   "value": "see www.example",
+   "rule": "link",
+   "note": "www. after a space"
+  },
+  {
+   "field": "text",
+   "value": "http://x",
+   "rule": "link",
+   "note": "scheme"
+  },
+  {
+   "field": "text",
+   "value": "HTTPS://x",
+   "rule": "link",
+   "note": "scheme in capitals"
+  },
+  {
+   "field": "text",
+   "value": "ftp+x.y-z://q",
+   "rule": "link",
+   "note": "scheme with plus, dot and hyphen"
+  },
+  {
+   "field": "text",
+   "value": "ends with example.com.",
+   "rule": "link",
+   "note": "domain at the end of a sentence"
+  },
+  {
+   "field": "text",
+   "value": "ex-ample.co.uk",
+   "rule": "link",
+   "note": "hyphen and several labels"
+  },
+  {
+   "field": "text",
+   "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com",
+   "rule": "link",
+   "note": "52 H5: a 63 character label is a label"
+  },
+  {
+   "field": "text",
+   "value": "caf\u00e9 at example.com",
+   "rule": "link",
+   "note": "accented letter elsewhere"
+  },
+  {
+   "field": "text",
+   "value": "\ud83d\ude00\ufe0fexample.com",
+   "rule": "link",
+   "note": "emoji with U+FE0F, then a domain"
+  },
+  {
+   "field": "text",
+   "value": "\u2600\ufe0fwww.example",
+   "rule": "link",
+   "note": "emoji with U+FE0F, then www."
+  },
+  {
+   "field": "text",
+   "value": "zzblocked\ufe0ftestterm",
+   "rule": "invisible",
+   "note": "51 MOD-01: U+FE0F inside a word"
+  },
+  {
+   "field": "text",
+   "value": "zzblocked\ufe0etestterm",
+   "rule": "invisible",
+   "note": "U+FE0E is refused (only U+FE0F after an emoji was meant)"
+  },
+  {
+   "field": "text",
+   "value": "zzblocked\ufe00testterm",
+   "rule": "invisible",
+   "note": "U+FE00 variation selector"
+  },
+  {
+   "field": "text",
+   "value": "zzblocked\u180ftestterm",
+   "rule": "invisible",
+   "note": "52 M5: U+180F Mongolian free variation selector four"
+  },
+  {
+   "field": "text",
+   "value": "zzblocked\ud834\udd73testterm",
+   "rule": "invisible",
+   "note": "52 M5: U+1D173 musical symbol begin beam"
+  },
+  {
+   "field": "text",
+   "value": "zzblocked\ud82f\udca0testterm",
+   "rule": "invisible",
+   "note": "52 M5: U+1BCA0 shorthand format letter overlap"
+  },
+  {
+   "field": "text",
+   "value": "zzblocked\u2065testterm",
+   "rule": "invisible",
+   "note": "52 M5: U+2065 reserved default ignorable"
+  },
+  {
+   "field": "text",
+   "value": "zzblocked\ufff0testterm",
+   "rule": "invisible",
+   "note": "52 M5: U+FFF0 reserved default ignorable"
+  },
+  {
+   "field": "text",
+   "value": "zzblocked\u034ftestterm",
+   "rule": "invisible",
+   "note": "U+034F combining grapheme joiner"
+  },
+  {
+   "field": "text",
+   "value": "zzblocked\u200btestterm",
+   "rule": "invisible",
+   "note": "U+200B zero width space"
+  },
+  {
+   "field": "text",
+   "value": "zzblocked\u200dtestterm",
+   "rule": "invisible",
+   "note": "U+200D joiner"
+  },
+  {
+   "field": "text",
+   "value": "zzblocked\udb40\udd00testterm",
+   "rule": "invisible",
+   "note": "U+E0100 variation selector supplement"
+  },
+  {
+   "field": "text",
+   "value": "zzblocked\udb43\udffftestterm",
+   "rule": "invisible",
+   "note": "U+E0FFF last of the default ignorable tag block"
+  },
+  {
+   "field": "text",
+   "value": "zzblocked\u3164testterm",
+   "rule": "invisible",
+   "note": "U+3164 Hangul filler"
+  },
+  {
+   "field": "text",
+   "value": "zzblocked\ufefftestterm",
+   "rule": "invisible",
+   "note": "U+FEFF byte order mark"
+  },
+  {
+   "field": "text",
+   "value": "zzblocked\u2800testterm",
+   "rule": "invisible",
+   "note": "U+2800 blank braille"
+  },
+  {
+   "field": "text",
+   "value": "zzblocked\u00adtestterm",
+   "rule": "invisible",
+   "note": "U+00AD soft hyphen"
+  },
+  {
+   "field": "text",
+   "value": "example\ufe0f.com",
+   "rule": "invisible",
+   "note": "52 M5: U+FE0F before a dot (invisible wins over link)"
+  },
+  {
+   "field": "text",
+   "value": "\ufe0fstart",
+   "rule": "invisible",
+   "note": "U+FE0F at the start follows no emoji"
+  },
+  {
+   "field": "text",
+   "value": "\ud83d\ude00\ufe0f\ufe0f",
+   "rule": "invisible",
+   "note": "a second U+FE0F follows U+FE0F, not an emoji"
+  },
+  {
+   "field": "text",
+   "value": "1\ufe0f\u20e3",
+   "rule": "invisible",
+   "note": "U+FE0F after a digit (keycap sequences are refused: accepted cost)"
+  },
+  {
+   "field": "text",
+   "value": "\ud83d\ude00\ufe0e",
+   "rule": "invisible",
+   "note": "U+FE0E after an emoji is refused"
+  },
+  {
+   "field": "text",
+   "value": "a\ufe0f",
+   "rule": "invisible",
+   "note": "U+FE0F after a letter"
+  },
+  {
+   "field": "text",
+   "value": "\u202eabc",
+   "rule": "bidi",
+   "note": "direction override"
+  },
+  {
+   "field": "text",
+   "value": "e\u0301",
+   "rule": "nfc",
+   "note": "not NFC"
+  },
+  {
+   "field": "title",
+   "value": "two\nlines",
+   "rule": "control",
+   "note": "newline in a title"
+  },
+  {
+   "field": "text",
+   "value": "two\nlines",
+   "rule": null,
+   "note": "newline in text is allowed"
+  },
+  {
+   "field": "title",
+   "value": "",
+   "rule": "length",
+   "note": "empty title"
+  },
+  {
+   "field": "text",
+   "value": "a\u0001b",
+   "rule": "control",
+   "note": "C0 control"
+  },
+  {
+   "field": "text",
+   "value": "zzblockedtestterm",
+   "rule": "blocklist",
+   "note": "the placeholder term"
+  },
+  {
+   "field": "text",
+   "value": "(zzblockedtestterm)",
+   "rule": "blocklist",
+   "note": "punctuation is a boundary"
+  },
+  {
+   "field": "text",
+   "value": "ZZBLOCKEDTESTTERM",
+   "rule": "blocklist",
+   "note": "capitals"
+  },
+  {
+   "field": "text",
+   "value": "\uff5a\uff5a\uff42\uff4c\uff4f\uff43\uff4b\uff45\uff44\uff54\uff45\uff53\uff54\uff54\uff45\uff52\uff4d",
+   "rule": "blocklist",
+   "note": "full width letters"
+  },
+  {
+   "field": "text",
+   "value": "zzblocked test phrase",
+   "rule": "blocklist",
+   "note": "the placeholder phrase"
+  },
+  {
+   "field": "text",
+   "value": "Zzblocked Test Phrase",
+   "rule": "blocklist",
+   "note": "phrase in capitals"
+  },
+  {
+   "field": "text",
+   "value": "zzblocked  test phrase",
+   "rule": "blocklist",
+   "note": "51 MOD-02: two spaces between phrase words"
+  },
+  {
+   "field": "text",
+   "value": "zzblocked\ntest phrase",
+   "rule": "blocklist",
+   "note": "51 MOD-02: a newline between phrase words"
+  },
+  {
+   "field": "text",
+   "value": "zzblocked\u3000test phrase",
+   "rule": "blocklist",
+   "note": "51 MOD-02: U+3000 between phrase words"
+  },
+  {
+   "field": "text",
+   "value": "zzblocked\u00a0test phrase",
+   "rule": "blocklist",
+   "note": "no break space between phrase words"
+  },
+  {
+   "field": "text",
+   "value": "zzblocked\u2003\u2003 test phrase",
+   "rule": "blocklist",
+   "note": "em spaces and a space"
+  },
+  {
+   "field": "text",
+   "value": "zzblocked\u1680test phrase",
+   "rule": "blocklist",
+   "note": "U+1680 ogham space mark"
+  },
+  {
+   "field": "text",
+   "value": "\ud83d\ude00\ufe0f zzblockedtestterm",
+   "rule": "blocklist",
+   "note": "term after an emoji with U+FE0F"
+  }
+ ]
+}

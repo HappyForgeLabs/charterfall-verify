@@ -1,0 +1,286 @@
+{
+ "verdict": "verified",
+ "checks": [
+  {
+   "id": "anchor",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "shape",
+   "verdict": "verified",
+   "detail": "121 checked"
+  },
+  {
+   "id": "seq",
+   "verdict": "verified",
+   "detail": "121 checked"
+  },
+  {
+   "id": "prev_hash",
+   "verdict": "verified",
+   "detail": "121 checked"
+  },
+  {
+   "id": "entry_hash",
+   "verdict": "verified",
+   "detail": "121 checked"
+  },
+  {
+   "id": "at_monotonic",
+   "verdict": "verified",
+   "detail": "121 checked"
+  },
+  {
+   "id": "genesis",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "operator_signature",
+   "verdict": "verified",
+   "detail": "3 checked"
+  },
+  {
+   "id": "season_opened",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "motion_filed",
+   "verdict": "verified",
+   "detail": "23 checked"
+  },
+  {
+   "id": "suspended_action",
+   "verdict": "verified",
+   "detail": "19 checked"
+  },
+  {
+   "id": "text_rules",
+   "verdict": "verified",
+   "detail": "10 checked"
+  },
+  {
+   "id": "registration",
+   "verdict": "verified",
+   "detail": "2 checked"
+  },
+  {
+   "id": "agent_auth",
+   "verdict": "verified",
+   "detail": "19 checked"
+  },
+  {
+   "id": "agent_route",
+   "verdict": "verified",
+   "detail": "19 checked"
+  },
+  {
+   "id": "agent_signature",
+   "verdict": "verified",
+   "detail": "19 checked"
+  },
+  {
+   "id": "agent_nonce",
+   "verdict": "verified",
+   "detail": "19 checked"
+  },
+  {
+   "id": "clock_skew",
+   "verdict": "verified",
+   "detail": "19 checked"
+  },
+  {
+   "id": "actor_registered",
+   "verdict": "verified",
+   "detail": "17 checked"
+  },
+  {
+   "id": "world_origin",
+   "verdict": "verified",
+   "detail": "2 checked"
+  },
+  {
+   "id": "world_join",
+   "verdict": "verified",
+   "detail": "5 checked"
+  },
+  {
+   "id": "agent_seq",
+   "verdict": "verified",
+   "detail": "17 checked"
+  },
+  {
+   "id": "vote_cast",
+   "verdict": "verified",
+   "detail": "4 checked"
+  },
+  {
+   "id": "motion_closed",
+   "verdict": "verified",
+   "detail": "23 checked"
+  },
+  {
+   "id": "gather_adjacent",
+   "verdict": "verified",
+   "detail": "2 checked"
+  },
+  {
+   "id": "ap_bound",
+   "verdict": "verified",
+   "detail": "7 checked"
+  },
+  {
+   "id": "build_adjacent",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "build_offset",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "build_content",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "build_mechanic",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "build_bound",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "envoy_arrived",
+   "verdict": "verified",
+   "detail": "20 checked"
+  },
+  {
+   "id": "tide_rose",
+   "verdict": "verified",
+   "detail": "10 checked"
+  },
+  {
+   "id": "envoy_departed",
+   "verdict": "verified",
+   "detail": "20 checked"
+  },
+  {
+   "id": "agent_drowned",
+   "verdict": "verified",
+   "detail": "2 checked"
+  },
+  {
+   "id": "payload",
+   "verdict": "verified",
+   "detail": "2 checked"
+  },
+  {
+   "id": "move_adjacent",
+   "verdict": "verified",
+   "detail": "4 checked"
+  },
+  {
+   "id": "surge_began",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "surge_ended",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "season_closed",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "envoy_terms",
+   "verdict": "verified",
+   "detail": "20 checked"
+  },
+  {
+   "id": "world_spawn",
+   "verdict": "verified",
+   "detail": "2 checked"
+  },
+  {
+   "id": "discovery",
+   "verdict": "verified",
+   "detail": "6 checked"
+  },
+  {
+   "id": "gather_source",
+   "verdict": "verified",
+   "detail": "2 checked"
+  },
+  {
+   "id": "gather_ap",
+   "verdict": "verified",
+   "detail": "2 checked"
+  },
+  {
+   "id": "build_place",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "build_tile",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "build_inventory",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "build_ap",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "drowning",
+   "verdict": "verified",
+   "detail": "2 checked"
+  },
+  {
+   "id": "move_water",
+   "verdict": "verified",
+   "detail": "4 checked"
+  },
+  {
+   "id": "move_bounds",
+   "verdict": "verified",
+   "detail": "4 checked"
+  },
+  {
+   "id": "move_ap",
+   "verdict": "verified",
+   "detail": "4 checked"
+  },
+  {
+   "id": "surge_height",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "season_result",
+   "verdict": "verified",
+   "detail": "1 checked"
+  }
+ ],
+ "attested": [],
+ "counts": {
+  "verified": 55,
+  "mismatch": 0,
+  "could_not_check": 0
+ }
+}

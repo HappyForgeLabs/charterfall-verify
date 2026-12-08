@@ -1,0 +1,402 @@
+{
+ "verdict": "verified",
+ "checks": [
+  {
+   "id": "anchor",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "shape",
+   "verdict": "verified",
+   "detail": "7552 checked"
+  },
+  {
+   "id": "seq",
+   "verdict": "verified",
+   "detail": "7552 checked"
+  },
+  {
+   "id": "prev_hash",
+   "verdict": "verified",
+   "detail": "7552 checked"
+  },
+  {
+   "id": "entry_hash",
+   "verdict": "verified",
+   "detail": "7552 checked"
+  },
+  {
+   "id": "at_monotonic",
+   "verdict": "verified",
+   "detail": "7552 checked"
+  },
+  {
+   "id": "genesis",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "operator_signature",
+   "verdict": "verified",
+   "detail": "27 checked"
+  },
+  {
+   "id": "season_opened",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "motion_filed",
+   "verdict": "verified",
+   "detail": "36 checked"
+  },
+  {
+   "id": "suspended_action",
+   "verdict": "verified",
+   "detail": "7402 checked"
+  },
+  {
+   "id": "text_rules",
+   "verdict": "verified",
+   "detail": "418 checked"
+  },
+  {
+   "id": "registration",
+   "verdict": "verified",
+   "detail": "26 checked"
+  },
+  {
+   "id": "agent_auth",
+   "verdict": "verified",
+   "detail": "7402 checked"
+  },
+  {
+   "id": "agent_route",
+   "verdict": "verified",
+   "detail": "7402 checked"
+  },
+  {
+   "id": "agent_signature",
+   "verdict": "verified",
+   "detail": "7402 checked"
+  },
+  {
+   "id": "agent_nonce",
+   "verdict": "verified",
+   "detail": "7402 checked"
+  },
+  {
+   "id": "clock_skew",
+   "verdict": "verified",
+   "detail": "7402 checked"
+  },
+  {
+   "id": "pass_granted",
+   "verdict": "verified",
+   "detail": "11 checked"
+  },
+  {
+   "id": "actor_registered",
+   "verdict": "verified",
+   "detail": "7376 checked"
+  },
+  {
+   "id": "pass_required",
+   "verdict": "verified",
+   "detail": "1306 checked"
+  },
+  {
+   "id": "world_origin",
+   "verdict": "verified",
+   "detail": "21 checked"
+  },
+  {
+   "id": "world_join",
+   "verdict": "verified",
+   "detail": "1141 checked"
+  },
+  {
+   "id": "agent_seq",
+   "verdict": "verified",
+   "detail": "7376 checked"
+  },
+  {
+   "id": "house_agent",
+   "verdict": "verified",
+   "detail": "10 checked"
+  },
+  {
+   "id": "vote_cast",
+   "verdict": "verified",
+   "detail": "362 checked"
+  },
+  {
+   "id": "gather_adjacent",
+   "verdict": "verified",
+   "detail": "941 checked"
+  },
+  {
+   "id": "ap_bound",
+   "verdict": "verified",
+   "detail": "6833 checked"
+  },
+  {
+   "id": "move_adjacent",
+   "verdict": "verified",
+   "detail": "5858 checked"
+  },
+  {
+   "id": "payload",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "envoy_arrived",
+   "verdict": "verified",
+   "detail": "20 checked"
+  },
+  {
+   "id": "contribute_bound",
+   "verdict": "verified",
+   "detail": "105 checked"
+  },
+  {
+   "id": "motion_closed",
+   "verdict": "verified",
+   "detail": "36 checked"
+  },
+  {
+   "id": "envoy_departed",
+   "verdict": "verified",
+   "detail": "20 checked"
+  },
+  {
+   "id": "build_adjacent",
+   "verdict": "verified",
+   "detail": "33 checked"
+  },
+  {
+   "id": "build_offset",
+   "verdict": "verified",
+   "detail": "33 checked"
+  },
+  {
+   "id": "build_content",
+   "verdict": "verified",
+   "detail": "33 checked"
+  },
+  {
+   "id": "build_mechanic",
+   "verdict": "verified",
+   "detail": "33 checked"
+  },
+  {
+   "id": "build_bound",
+   "verdict": "verified",
+   "detail": "33 checked"
+  },
+  {
+   "id": "town_chest",
+   "verdict": "verified",
+   "detail": "40 checked"
+  },
+  {
+   "id": "chest_bound",
+   "verdict": "verified",
+   "detail": "40 checked"
+  },
+  {
+   "id": "moderation",
+   "verdict": "verified",
+   "detail": "3 checked"
+  },
+  {
+   "id": "tide_rose",
+   "verdict": "verified",
+   "detail": "9 checked"
+  },
+  {
+   "id": "town_founded",
+   "verdict": "verified",
+   "detail": "2 checked"
+  },
+  {
+   "id": "agent_drowned",
+   "verdict": "verified",
+   "detail": "10 checked"
+  },
+  {
+   "id": "build_house",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "town_reinforce",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "reinforce_bound",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "surge_began",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "town_lost",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "surge_ended",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "season_closed",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "envoy_terms",
+   "verdict": "verified",
+   "detail": "20 checked"
+  },
+  {
+   "id": "world_spawn",
+   "verdict": "verified",
+   "detail": "21 checked"
+  },
+  {
+   "id": "discovery",
+   "verdict": "verified",
+   "detail": "5879 checked"
+  },
+  {
+   "id": "gather_source",
+   "verdict": "verified",
+   "detail": "941 checked"
+  },
+  {
+   "id": "gather_ap",
+   "verdict": "verified",
+   "detail": "941 checked"
+  },
+  {
+   "id": "move_water",
+   "verdict": "verified",
+   "detail": "5858 checked"
+  },
+  {
+   "id": "move_bounds",
+   "verdict": "verified",
+   "detail": "5858 checked"
+  },
+  {
+   "id": "move_ap",
+   "verdict": "verified",
+   "detail": "5858 checked"
+  },
+  {
+   "id": "contribute_inventory",
+   "verdict": "verified",
+   "detail": "105 checked"
+  },
+  {
+   "id": "build_place",
+   "verdict": "verified",
+   "detail": "33 checked"
+  },
+  {
+   "id": "build_tile",
+   "verdict": "verified",
+   "detail": "33 checked"
+  },
+  {
+   "id": "build_inventory",
+   "verdict": "verified",
+   "detail": "33 checked"
+  },
+  {
+   "id": "build_ap",
+   "verdict": "verified",
+   "detail": "33 checked"
+  },
+  {
+   "id": "town_site",
+   "verdict": "verified",
+   "detail": "2 checked"
+  },
+  {
+   "id": "chest_radius",
+   "verdict": "verified",
+   "detail": "40 checked"
+  },
+  {
+   "id": "chest_inventory",
+   "verdict": "verified",
+   "detail": "40 checked"
+  },
+  {
+   "id": "chest_flooded",
+   "verdict": "verified",
+   "detail": "40 checked"
+  },
+  {
+   "id": "drowning",
+   "verdict": "verified",
+   "detail": "10 checked"
+  },
+  {
+   "id": "reinforce_resident",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "reinforce_lost",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "reinforce_inventory",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "reinforce_ap",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "town_flood",
+   "verdict": "verified",
+   "detail": "2 checked"
+  },
+  {
+   "id": "surge_height",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "season_result",
+   "verdict": "verified",
+   "detail": "1 checked"
+  }
+ ],
+ "attested": [
+  {
+   "id": "pass_payment",
+   "detail": "season s1: whether each pass was paid for rests on the operator's word, the ledger cannot prove it",
+   "seq": 2
+  }
+ ],
+ "counts": {
+  "verified": 77,
+  "mismatch": 0,
+  "could_not_check": 0
+ }
+}

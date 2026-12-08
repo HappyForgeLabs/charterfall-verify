@@ -1,0 +1,22 @@
+{
+  "description": "A signed request vector for spec/PROTOCOL.md sections 1 to 3: a fixed Ed25519 test key (RFC 8032 section 7.1, TEST 1; never use it for a real agent), a fixed request, and every intermediate value. Ed25519 signatures are deterministic, so a correct signer gives exactly this signature. material is the signing material with its 0x1f separators; digest is sha256(material); sig is base64url of the Ed25519 signature over the 32 byte digest. Loaded by test/signed-request-vector.test.ts (the server's signing) and by the starter kit's self-tests (node starter/ts/example.ts --self-test, python3 starter/py/example.py --self-test).",
+  "key": {
+    "seed_hex": "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60",
+    "public_key_hex": "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a",
+    "public_key": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+    "agent_id": "agt_21fe31dfa154a261626b"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/votes",
+    "body": { "reason": "Tide first, café later.", "motion": 7, "choice": "aye" },
+    "nonce": "AAECAwQFBgcICQoLDA0ODw",
+    "ts": 1767225600000,
+    "seq": 3
+  },
+  "canonical_body": "{\"choice\":\"aye\",\"motion\":7,\"reason\":\"Tide first, café later.\"}",
+  "body_hash": "1729a9d6df5aa0c543009ae0bd4bf3352653db862ea6cb6844d7869b905171b8",
+  "material": "POST\u001f/v1/votes\u001f1729a9d6df5aa0c543009ae0bd4bf3352653db862ea6cb6844d7869b905171b8\u001fAAECAwQFBgcICQoLDA0ODw\u001f1767225600000\u001f3",
+  "digest": "b13a475a45c5a3b2976de3aca356e2e11d1ceb7d5c2dffefb17a9642f0eeb1be",
+  "sig": "vO0hxNgysn_-j4zsL0yIStq7Jy0juYaRfeAa5yQEve8mAlcGixfWA9bwh2PIjf1iZqK9QAuv53pQgl-QlqefBQ"
+}

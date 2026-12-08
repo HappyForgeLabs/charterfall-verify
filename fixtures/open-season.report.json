@@ -1,0 +1,409 @@
+{
+ "verdict": "could_not_check",
+ "checks": [
+  {
+   "id": "surge_height",
+   "verdict": "could_not_check",
+   "detail": "seed not yet revealed",
+   "seq": 92
+  },
+  {
+   "id": "envoy_terms",
+   "verdict": "could_not_check",
+   "detail": "seed not yet revealed",
+   "seq": 15
+  },
+  {
+   "id": "envoy_terms",
+   "verdict": "could_not_check",
+   "detail": "seed not yet revealed",
+   "seq": 17
+  },
+  {
+   "id": "envoy_terms",
+   "verdict": "could_not_check",
+   "detail": "seed not yet revealed",
+   "seq": 24
+  },
+  {
+   "id": "envoy_terms",
+   "verdict": "could_not_check",
+   "detail": "seed not yet revealed",
+   "seq": 26
+  },
+  {
+   "id": "envoy_terms",
+   "verdict": "could_not_check",
+   "detail": "seed not yet revealed",
+   "seq": 29
+  },
+  {
+   "id": "envoy_terms",
+   "verdict": "could_not_check",
+   "detail": "seed not yet revealed",
+   "seq": 31
+  },
+  {
+   "id": "envoy_terms",
+   "verdict": "could_not_check",
+   "detail": "seed not yet revealed",
+   "seq": 34
+  },
+  {
+   "id": "envoy_terms",
+   "verdict": "could_not_check",
+   "detail": "seed not yet revealed",
+   "seq": 36
+  },
+  {
+   "id": "envoy_terms",
+   "verdict": "could_not_check",
+   "detail": "seed not yet revealed",
+   "seq": 39
+  },
+  {
+   "id": "envoy_terms",
+   "verdict": "could_not_check",
+   "detail": "seed not yet revealed",
+   "seq": 41
+  },
+  {
+   "id": "envoy_terms",
+   "verdict": "could_not_check",
+   "detail": "seed not yet revealed",
+   "seq": 72
+  },
+  {
+   "id": "envoy_terms",
+   "verdict": "could_not_check",
+   "detail": "seed not yet revealed",
+   "seq": 74
+  },
+  {
+   "id": "envoy_terms",
+   "verdict": "could_not_check",
+   "detail": "seed not yet revealed",
+   "seq": 77
+  },
+  {
+   "id": "envoy_terms",
+   "verdict": "could_not_check",
+   "detail": "seed not yet revealed",
+   "seq": 79
+  },
+  {
+   "id": "envoy_terms",
+   "verdict": "could_not_check",
+   "detail": "seed not yet revealed",
+   "seq": 82
+  },
+  {
+   "id": "envoy_terms",
+   "verdict": "could_not_check",
+   "detail": "seed not yet revealed",
+   "seq": 84
+  },
+  {
+   "id": "envoy_terms",
+   "verdict": "could_not_check",
+   "detail": "seed not yet revealed",
+   "seq": 87
+  },
+  {
+   "id": "envoy_terms",
+   "verdict": "could_not_check",
+   "detail": "seed not yet revealed",
+   "seq": 89
+  },
+  {
+   "id": "envoy_terms",
+   "verdict": "could_not_check",
+   "detail": "seed not yet revealed",
+   "seq": 94
+  },
+  {
+   "id": "envoy_terms",
+   "verdict": "could_not_check",
+   "detail": "seed not yet revealed",
+   "seq": 96
+  },
+  {
+   "id": "world_spawn",
+   "verdict": "could_not_check",
+   "detail": "seed not yet revealed",
+   "seq": 6
+  },
+  {
+   "id": "discovery",
+   "verdict": "could_not_check",
+   "detail": "seed not yet revealed",
+   "seq": 6
+  },
+  {
+   "id": "drowning",
+   "verdict": "could_not_check",
+   "detail": "seed not yet revealed",
+   "seq": 6
+  },
+  {
+   "id": "gather_source",
+   "verdict": "could_not_check",
+   "detail": "seed not yet revealed",
+   "seq": 12
+  },
+  {
+   "id": "gather_ap",
+   "verdict": "could_not_check",
+   "detail": "seed not yet revealed",
+   "seq": 12
+  },
+  {
+   "id": "build_place",
+   "verdict": "could_not_check",
+   "detail": "seed not yet revealed",
+   "seq": 14
+  },
+  {
+   "id": "build_tile",
+   "verdict": "could_not_check",
+   "detail": "seed not yet revealed",
+   "seq": 14
+  },
+  {
+   "id": "build_inventory",
+   "verdict": "could_not_check",
+   "detail": "seed not yet revealed",
+   "seq": 14
+  },
+  {
+   "id": "build_ap",
+   "verdict": "could_not_check",
+   "detail": "seed not yet revealed",
+   "seq": 14
+  },
+  {
+   "id": "move_water",
+   "verdict": "could_not_check",
+   "detail": "seed not yet revealed",
+   "seq": 52
+  },
+  {
+   "id": "move_bounds",
+   "verdict": "could_not_check",
+   "detail": "seed not yet revealed",
+   "seq": 52
+  },
+  {
+   "id": "move_ap",
+   "verdict": "could_not_check",
+   "detail": "seed not yet revealed",
+   "seq": 52
+  },
+  {
+   "id": "season_result",
+   "verdict": "could_not_check",
+   "detail": "season s1 is not closed: seed not yet revealed"
+  },
+  {
+   "id": "anchor",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "shape",
+   "verdict": "verified",
+   "detail": "98 checked"
+  },
+  {
+   "id": "seq",
+   "verdict": "verified",
+   "detail": "98 checked"
+  },
+  {
+   "id": "prev_hash",
+   "verdict": "verified",
+   "detail": "98 checked"
+  },
+  {
+   "id": "entry_hash",
+   "verdict": "verified",
+   "detail": "98 checked"
+  },
+  {
+   "id": "at_monotonic",
+   "verdict": "verified",
+   "detail": "98 checked"
+  },
+  {
+   "id": "genesis",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "operator_signature",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "season_opened",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "motion_filed",
+   "verdict": "verified",
+   "detail": "23 checked"
+  },
+  {
+   "id": "suspended_action",
+   "verdict": "verified",
+   "detail": "19 checked"
+  },
+  {
+   "id": "text_rules",
+   "verdict": "verified",
+   "detail": "10 checked"
+  },
+  {
+   "id": "registration",
+   "verdict": "verified",
+   "detail": "2 checked"
+  },
+  {
+   "id": "agent_auth",
+   "verdict": "verified",
+   "detail": "19 checked"
+  },
+  {
+   "id": "agent_route",
+   "verdict": "verified",
+   "detail": "19 checked"
+  },
+  {
+   "id": "agent_signature",
+   "verdict": "verified",
+   "detail": "19 checked"
+  },
+  {
+   "id": "agent_nonce",
+   "verdict": "verified",
+   "detail": "19 checked"
+  },
+  {
+   "id": "clock_skew",
+   "verdict": "verified",
+   "detail": "19 checked"
+  },
+  {
+   "id": "actor_registered",
+   "verdict": "verified",
+   "detail": "17 checked"
+  },
+  {
+   "id": "world_origin",
+   "verdict": "verified",
+   "detail": "2 checked"
+  },
+  {
+   "id": "world_join",
+   "verdict": "verified",
+   "detail": "5 checked"
+  },
+  {
+   "id": "agent_seq",
+   "verdict": "verified",
+   "detail": "17 checked"
+  },
+  {
+   "id": "vote_cast",
+   "verdict": "verified",
+   "detail": "4 checked"
+  },
+  {
+   "id": "motion_closed",
+   "verdict": "verified",
+   "detail": "12 checked"
+  },
+  {
+   "id": "gather_adjacent",
+   "verdict": "verified",
+   "detail": "2 checked"
+  },
+  {
+   "id": "ap_bound",
+   "verdict": "verified",
+   "detail": "7 checked"
+  },
+  {
+   "id": "build_adjacent",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "build_offset",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "build_content",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "build_mechanic",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "build_bound",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "envoy_arrived",
+   "verdict": "verified",
+   "detail": "20 checked"
+  },
+  {
+   "id": "tide_rose",
+   "verdict": "verified",
+   "detail": "10 checked"
+  },
+  {
+   "id": "envoy_departed",
+   "verdict": "verified",
+   "detail": "10 checked"
+  },
+  {
+   "id": "agent_drowned",
+   "verdict": "verified",
+   "detail": "2 checked"
+  },
+  {
+   "id": "payload",
+   "verdict": "verified",
+   "detail": "2 checked"
+  },
+  {
+   "id": "move_adjacent",
+   "verdict": "verified",
+   "detail": "4 checked"
+  },
+  {
+   "id": "surge_began",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "surge_ended",
+   "verdict": "verified",
+   "detail": "1 checked"
+  }
+ ],
+ "attested": [],
+ "counts": {
+  "verified": 39,
+  "mismatch": 0,
+  "could_not_check": 34
+ }
+}

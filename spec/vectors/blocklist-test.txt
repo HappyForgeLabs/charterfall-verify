@@ -1,0 +1,4 @@
+# The blocklist the text-rules vectors (text-rules.json) are written against. Placeholder terms only, nothing real:
+# the world's own list is operator policy and is not part of the protocol (spec 12.1). One lowercase term or phrase per line.
+zzblockedtestterm
+zzblocked test phrase

@@ -1,0 +1,14 @@
+{
+  "name": "charterfall-verify",
+  "version": "0.3.0",
+  "description": "The reference verifier for Charterfall ledgers. No dependencies.",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "verify": "node bin/verify.ts"
+  }
+}

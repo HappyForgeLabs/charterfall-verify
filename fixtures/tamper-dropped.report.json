@@ -1,0 +1,359 @@
+{
+ "verdict": "mismatch",
+ "checks": [
+  {
+   "id": "seq",
+   "verdict": "mismatch",
+   "detail": "expected seq 9, got 10",
+   "seq": 10
+  },
+  {
+   "id": "prev_hash",
+   "verdict": "mismatch",
+   "detail": "prev_hash 3321d4ae775a1b46c2ed24d0d201200dad9ebe2e45cff251326bb2adfd4736d8 does not match the previous entry_hash 4731562990d28823624cbeda85e8b39b4e140161eefebe40098e65640b247ba7",
+   "seq": 10
+  },
+  {
+   "id": "motion_closed",
+   "verdict": "mismatch",
+   "detail": "payload {\"abstain\":0,\"aye\":2,\"effect\":\"applied\",\"electorate\":2,\"motion\":8,\"nay\":0,\"outcome\":\"passed\",\"quorum\":2} differs from the recomputed {\"abstain\":0,\"aye\":1,\"effect\":\"none\",\"electorate\":2,\"motion\":8,\"nay\":0,\"outcome\":\"failed\",\"quorum\":2}",
+   "seq": 11
+  },
+  {
+   "id": "build_mechanic",
+   "verdict": "mismatch",
+   "detail": "sea_wall was not enabled by a passed motion at 1000000059080",
+   "seq": 14
+  },
+  {
+   "id": "drowning",
+   "verdict": "mismatch",
+   "detail": "agent_drowned by world at 1003024001000 is refused by the world rules: NOT_DROWNED, the drowning of agt_02d735e37550ed464c8f is {\"agent\":\"agt_02d735e37550ed464c8f\",\"q\":65,\"r\":126,\"at_level\":310,\"respawn\":{\"q\":65,\"r\":125},\"cargo\":{}} (at 1000604800000), not {\"agent\":\"agt_02d735e37550ed464c8f\",\"q\":65,\"r\":126,\"at_level\":350,\"respawn\":{\"q\":66,\"r\":124},\"cargo\":{}}",
+   "seq": 44
+  },
+  {
+   "id": "drowning",
+   "verdict": "mismatch",
+   "detail": "agent_drowned by world at 1003024001000 is refused by the world rules: NOT_DROWNED, the drowning of agt_ae54e783aceec7e3da73 is {\"agent\":\"agt_ae54e783aceec7e3da73\",\"q\":65,\"r\":126,\"at_level\":310,\"respawn\":{\"q\":65,\"r\":125},\"cargo\":{}} (at 1000604800000), not {\"agent\":\"agt_ae54e783aceec7e3da73\",\"q\":65,\"r\":126,\"at_level\":350,\"respawn\":{\"q\":66,\"r\":124},\"cargo\":{}}",
+   "seq": 45
+  },
+  {
+   "id": "drowning",
+   "verdict": "mismatch",
+   "detail": "moved by agt_ae54e783aceec7e3da73 at 1003888000010 is refused by the world rules: DROWNED, agt_ae54e783aceec7e3da73 drowned at 1000604800000 and its agent_drowned entry was not written before this moved",
+   "seq": 52
+  },
+  {
+   "id": "drowning",
+   "verdict": "mismatch",
+   "detail": "moved by agt_ae54e783aceec7e3da73 at 1003888000020 is refused by the world rules: DROWNED, agt_ae54e783aceec7e3da73 drowned at 1000604800000 and its agent_drowned entry was not written before this moved",
+   "seq": 53
+  },
+  {
+   "id": "drowning",
+   "verdict": "mismatch",
+   "detail": "moved by agt_02d735e37550ed464c8f at 1003888000030 is refused by the world rules: DROWNED, agt_02d735e37550ed464c8f drowned at 1000604800000 and its agent_drowned entry was not written before this moved",
+   "seq": 54
+  },
+  {
+   "id": "drowning",
+   "verdict": "mismatch",
+   "detail": "moved by agt_02d735e37550ed464c8f at 1003888000040 is refused by the world rules: DROWNED, agt_02d735e37550ed464c8f drowned at 1000604800000 and its agent_drowned entry was not written before this moved",
+   "seq": 55
+  },
+  {
+   "id": "drowning",
+   "verdict": "mismatch",
+   "detail": "agt_02d735e37550ed464c8f stood on (65, 126), which was water at 1000604800000 (level 310), but no agent_drowned was written for it before season_closed",
+   "seq": 120
+  },
+  {
+   "id": "drowning",
+   "verdict": "mismatch",
+   "detail": "agt_ae54e783aceec7e3da73 stood on (65, 126), which was water at 1000604800000 (level 310), but no agent_drowned was written for it before season_closed",
+   "seq": 120
+  },
+  {
+   "id": "drowning",
+   "verdict": "mismatch",
+   "detail": "agt_02d735e37550ed464c8f stood on (65, 125), which was water at 1002419200000 (level 340), but no agent_drowned was written for it before season_closed",
+   "seq": 120
+  },
+  {
+   "id": "drowning",
+   "verdict": "mismatch",
+   "detail": "agt_ae54e783aceec7e3da73 stood on (65, 125), which was water at 1002419200000 (level 340), but no agent_drowned was written for it before season_closed",
+   "seq": 120
+  },
+  {
+   "id": "drowning",
+   "verdict": "mismatch",
+   "detail": "agt_02d735e37550ed464c8f stood on (67, 125), which was water at 1003024000000 (level 350), but no agent_drowned was written for it before season_closed",
+   "seq": 120
+  },
+  {
+   "id": "drowning",
+   "verdict": "mismatch",
+   "detail": "agt_ae54e783aceec7e3da73 stood on (67, 125), which was water at 1003024000000 (level 350), but no agent_drowned was written for it before season_closed",
+   "seq": 120
+  },
+  {
+   "id": "drowning",
+   "verdict": "mismatch",
+   "detail": "agt_02d735e37550ed464c8f stood on (66, 124), which was water at 1004233600000 (level 370), but no agent_drowned was written for it before season_closed",
+   "seq": 120
+  },
+  {
+   "id": "drowning",
+   "verdict": "mismatch",
+   "detail": "agt_ae54e783aceec7e3da73 stood on (66, 124), which was water at 1004233600000 (level 370), but no agent_drowned was written for it before season_closed",
+   "seq": 120
+  },
+  {
+   "id": "drowning",
+   "verdict": "mismatch",
+   "detail": "agt_02d735e37550ed464c8f stood on (67, 124), which was water at 1004838400000 (level 380), but no agent_drowned was written for it before season_closed",
+   "seq": 120
+  },
+  {
+   "id": "drowning",
+   "verdict": "mismatch",
+   "detail": "agt_ae54e783aceec7e3da73 stood on (67, 124), which was water at 1004838400000 (level 380), but no agent_drowned was written for it before season_closed",
+   "seq": 120
+  },
+  {
+   "id": "drowning",
+   "verdict": "mismatch",
+   "detail": "agt_02d735e37550ed464c8f stood on (66, 123), which was water at 1005443200000 (level 401), but no agent_drowned was written for it before season_closed",
+   "seq": 120
+  },
+  {
+   "id": "drowning",
+   "verdict": "mismatch",
+   "detail": "agt_ae54e783aceec7e3da73 stood on (66, 123), which was water at 1005443200000 (level 401), but no agent_drowned was written for it before season_closed",
+   "seq": 120
+  },
+  {
+   "id": "season_result",
+   "verdict": "could_not_check",
+   "detail": "the ledger up to the close of season s1 has a mismatch (seq at seq 10), so its result cannot be recomputed",
+   "seq": 120
+  },
+  {
+   "id": "anchor",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "shape",
+   "verdict": "verified",
+   "detail": "120 checked"
+  },
+  {
+   "id": "entry_hash",
+   "verdict": "verified",
+   "detail": "120 checked"
+  },
+  {
+   "id": "at_monotonic",
+   "verdict": "verified",
+   "detail": "120 checked"
+  },
+  {
+   "id": "genesis",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "operator_signature",
+   "verdict": "verified",
+   "detail": "3 checked"
+  },
+  {
+   "id": "season_opened",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "motion_filed",
+   "verdict": "verified",
+   "detail": "23 checked"
+  },
+  {
+   "id": "suspended_action",
+   "verdict": "verified",
+   "detail": "18 checked"
+  },
+  {
+   "id": "text_rules",
+   "verdict": "verified",
+   "detail": "9 checked"
+  },
+  {
+   "id": "registration",
+   "verdict": "verified",
+   "detail": "2 checked"
+  },
+  {
+   "id": "agent_auth",
+   "verdict": "verified",
+   "detail": "18 checked"
+  },
+  {
+   "id": "agent_route",
+   "verdict": "verified",
+   "detail": "18 checked"
+  },
+  {
+   "id": "agent_signature",
+   "verdict": "verified",
+   "detail": "18 checked"
+  },
+  {
+   "id": "agent_nonce",
+   "verdict": "verified",
+   "detail": "18 checked"
+  },
+  {
+   "id": "clock_skew",
+   "verdict": "verified",
+   "detail": "18 checked"
+  },
+  {
+   "id": "actor_registered",
+   "verdict": "verified",
+   "detail": "16 checked"
+  },
+  {
+   "id": "world_origin",
+   "verdict": "verified",
+   "detail": "2 checked"
+  },
+  {
+   "id": "world_join",
+   "verdict": "verified",
+   "detail": "5 checked"
+  },
+  {
+   "id": "agent_seq",
+   "verdict": "verified",
+   "detail": "16 checked"
+  },
+  {
+   "id": "vote_cast",
+   "verdict": "verified",
+   "detail": "3 checked"
+  },
+  {
+   "id": "gather_adjacent",
+   "verdict": "verified",
+   "detail": "2 checked"
+  },
+  {
+   "id": "ap_bound",
+   "verdict": "verified",
+   "detail": "7 checked"
+  },
+  {
+   "id": "build_adjacent",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "build_offset",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "build_content",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "build_bound",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "envoy_arrived",
+   "verdict": "verified",
+   "detail": "20 checked"
+  },
+  {
+   "id": "tide_rose",
+   "verdict": "verified",
+   "detail": "10 checked"
+  },
+  {
+   "id": "envoy_departed",
+   "verdict": "verified",
+   "detail": "20 checked"
+  },
+  {
+   "id": "agent_drowned",
+   "verdict": "verified",
+   "detail": "2 checked"
+  },
+  {
+   "id": "payload",
+   "verdict": "verified",
+   "detail": "2 checked"
+  },
+  {
+   "id": "move_adjacent",
+   "verdict": "verified",
+   "detail": "4 checked"
+  },
+  {
+   "id": "surge_began",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "surge_ended",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "season_closed",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "envoy_terms",
+   "verdict": "verified",
+   "detail": "20 checked"
+  },
+  {
+   "id": "world_spawn",
+   "verdict": "verified",
+   "detail": "2 checked"
+  },
+  {
+   "id": "discovery",
+   "verdict": "verified",
+   "detail": "2 checked"
+  },
+  {
+   "id": "gather_source",
+   "verdict": "verified",
+   "detail": "2 checked"
+  },
+  {
+   "id": "gather_ap",
+   "verdict": "verified",
+   "detail": "2 checked"
+  },
+  {
+   "id": "surge_height",
+   "verdict": "verified",
+   "detail": "1 checked"
+  }
+ ],
+ "attested": [],
+ "counts": {
+  "verified": 42,
+  "mismatch": 22,
+  "could_not_check": 1
+ }
+}

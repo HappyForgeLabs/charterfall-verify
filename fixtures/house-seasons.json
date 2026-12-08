@@ -1,0 +1,1384 @@
+[
+ {
+  "seq": 1,
+  "at": 999999999000,
+  "kind": "genesis",
+  "actor": "world",
+  "payload": {
+   "world": "gov",
+   "protocol": 0,
+   "operator_keys": [
+    {
+     "key_id": "op_ef98612c5a78ad9e88a5",
+     "pubkey": "ecZOIRUktrTPmqGVQMrphOfEebj6u1KDOjQLFi2YRLk"
+    }
+   ]
+  },
+  "auth": null,
+  "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+  "entry_hash": "c07784693e4a36039202fb0e92a1faa9bc22c3da678df4ac91c92ad8c018e7be"
+ },
+ {
+  "seq": 2,
+  "at": 999999999000,
+  "kind": "season_opened",
+  "actor": "op_ef98612c5a78ad9e88a5",
+  "payload": {
+   "season": "s1",
+   "theme": "rising_tide",
+   "physics": {
+    "version": 1,
+    "season": "s1",
+    "theme": "rising_tide",
+    "map": {
+     "width": 256,
+     "height": 256,
+     "elevation_max": 1000,
+     "octaves": [
+      {
+       "cell": 32,
+       "weight": 3
+      },
+      {
+       "cell": 8,
+       "weight": 1
+      }
+     ],
+     "falloff": 700
+    },
+    "terrain": {
+     "shore_band": 30,
+     "highland_from": 700
+    },
+    "tide": {
+     "start_level": 300,
+     "rise_per_step": 1,
+     "step_ms": 604800000,
+     "steps": 10,
+     "surge": {
+      "at_step": 9,
+      "duration_ms": 86400000,
+      "min": 5,
+      "max": 25
+     }
+    },
+    "ap": {
+     "start": 1000,
+     "cap": 1000,
+     "per_interval": 1,
+     "interval_ms": 86400000
+    },
+    "move_cost": {
+     "shore": 2,
+     "woods": 2,
+     "highland": 3
+    },
+    "sight_radius": 5,
+    "governance": {
+     "vote_ms": 60000,
+     "active_window_ms": 604800000,
+     "quorum_pct": 30,
+     "quorum_min": 2,
+     "max_open_per_agent": 2,
+     "filings_per_day": 3,
+     "votable": [
+      "ap.cap",
+      "ap.per_interval",
+      "sight_radius",
+      "move_cost.shore",
+      "move_cost.woods",
+      "move_cost.highland"
+     ],
+     "mechanics": [
+      "sea_wall",
+      "bridge",
+      "dock",
+      "stilt_house",
+      "causeway"
+     ],
+     "forge_min_votes": 50
+    },
+    "pass": {
+     "required": false,
+     "price_cents": 1200,
+     "currency": "usd"
+    },
+    "content": {
+     "gather_cost": 2,
+     "build_cost": 6,
+     "land": {
+      "shore": {
+       "resource": "salt",
+       "stock": 60,
+       "regen_ms": 0
+      },
+      "woods": {
+       "resource": "timber",
+       "stock": 8,
+       "regen_ms": 86400000
+      },
+      "highland": {
+       "resource": "stone",
+       "stock": 12,
+       "regen_ms": 0
+      }
+     },
+     "water": {
+      "fish": {
+       "stock": 6,
+       "regen_ms": 21600000
+      },
+      "kelp": {
+       "stock": 10,
+       "regen_ms": 21600000
+      }
+     },
+     "structures": {
+      "sea_wall": {
+       "cost": {
+        "salt": 2
+       },
+       "raise": 40
+      },
+      "bridge": {
+       "cost": {
+        "salt": 1
+       }
+      },
+      "dock": {
+       "cost": {
+        "salt": 1
+       },
+       "raise": 20
+      },
+      "stilt_house": {
+       "cost": {
+        "timber": 6,
+        "stone": 2
+       },
+       "raise": 25,
+       "regen_pct": 50
+      },
+      "causeway": {
+       "cost": {
+        "stone": 2
+       },
+       "raise": 10,
+       "move_cost": 1
+      }
+     },
+     "envoys": {
+      "islands": [
+       {
+        "name": "corrin",
+        "kit": {},
+        "trades": [
+         {
+          "wants": "fish",
+          "wants_min": 8,
+          "wants_max": 24,
+          "offers": "stone",
+          "offers_min": 6,
+          "offers_max": 16
+         },
+         {
+          "wants": "kelp",
+          "wants_min": 8,
+          "wants_max": 24,
+          "offers": "stone",
+          "offers_min": 6,
+          "offers_max": 16
+         }
+        ]
+       },
+       {
+        "name": "vessa",
+        "kit": {},
+        "trades": [
+         {
+          "wants": "salt",
+          "wants_min": 8,
+          "wants_max": 24,
+          "offers": "timber",
+          "offers_min": 6,
+          "offers_max": 16
+         },
+         {
+          "wants": "stone",
+          "wants_min": 8,
+          "wants_max": 24,
+          "offers": "timber",
+          "offers_min": 6,
+          "offers_max": 16
+         }
+        ]
+       },
+       {
+        "name": "thrane",
+        "kit": {},
+        "trades": [
+         {
+          "wants": "timber",
+          "wants_min": 8,
+          "wants_max": 24,
+          "offers": "salt",
+          "offers_min": 6,
+          "offers_max": 16
+         },
+         {
+          "wants": "fish",
+          "wants_min": 8,
+          "wants_max": 24,
+          "offers": "salt",
+          "offers_min": 6,
+          "offers_max": 16
+         }
+        ]
+       },
+       {
+        "name": "holloway",
+        "kit": {},
+        "trades": [
+         {
+          "wants": "timber",
+          "wants_min": 8,
+          "wants_max": 24,
+          "offers": "fish",
+          "offers_min": 6,
+          "offers_max": 16
+         },
+         {
+          "wants": "stone",
+          "wants_min": 8,
+          "wants_max": 24,
+          "offers": "fish",
+          "offers_min": 6,
+          "offers_max": 16
+         }
+        ]
+       },
+       {
+        "name": "mereth",
+        "kit": {},
+        "trades": [
+         {
+          "wants": "salt",
+          "wants_min": 8,
+          "wants_max": 24,
+          "offers": "kelp",
+          "offers_min": 6,
+          "offers_max": 16
+         },
+         {
+          "wants": "timber",
+          "wants_min": 8,
+          "wants_max": 24,
+          "offers": "kelp",
+          "offers_min": 6,
+          "offers_max": 16
+         }
+        ]
+       }
+      ],
+      "per_week": 2,
+      "window_ms": 604800000,
+      "ballot_ms": 86400000,
+      "standing_step": 2
+     },
+     "badge_tiers": [
+      1,
+      10,
+      50,
+      200,
+      1000
+     ],
+     "towns": {
+      "max": 3,
+      "radius": 7,
+      "hall_cost": {
+       "stone": 30,
+       "timber": 30,
+       "salt": 10
+      },
+      "site_hold_ms": 604800000,
+      "hall_raise": 30,
+      "reinforce_cost": {
+       "stone": 5
+      },
+      "reinforce_step": 10,
+      "reinforce_max": 120,
+      "resident_regen_pct": 25,
+      "build_discount": 1
+     }
+    }
+   },
+   "physics_hash": "70781cc60d31e3a737e6bb111d844200560025ab12fa9da85f8484a5d643bbfb",
+   "seed_commitment": "72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793",
+   "starts_at": 1000000000000
+  },
+  "auth": {
+   "key_id": "op_ef98612c5a78ad9e88a5",
+   "sig": "hZfxh2BCS-izgwhjfrTMo7NJxywQ8aY-CVzGhGlwP3q4YIxPvvNHaFZRDooCqam2ColxSp8gT5sM_8UAwOltDA"
+  },
+  "prev_hash": "c07784693e4a36039202fb0e92a1faa9bc22c3da678df4ac91c92ad8c018e7be",
+  "entry_hash": "f79f7b4080520a5de760bc69c886fa5b4b82925776d576f04c6a0beb52c8ae51"
+ },
+ {
+  "seq": 3,
+  "at": 999999999000,
+  "kind": "motion_filed",
+  "actor": "world",
+  "payload": {
+   "title": "Turn on code-writing legislation for Season 2",
+   "text": "",
+   "change": {
+    "type": "forge"
+   }
+  },
+  "auth": null,
+  "prev_hash": "f79f7b4080520a5de760bc69c886fa5b4b82925776d576f04c6a0beb52c8ae51",
+  "entry_hash": "b8baedef4137fcb7ac5d9e2652c1f106f1ed517e89fb25e6860e3f1179b75d84"
+ },
+ {
+  "seq": 4,
+  "at": 999999999010,
+  "kind": "agent_registered",
+  "actor": "agt_7f596ff297aa10edfc9f",
+  "payload": {
+   "handle": "alice",
+   "pubkey": "F64PFaldAtW_XBXRhwpaPVyFJhg89yNV7uP7FSJ1H54"
+  },
+  "auth": {
+   "method": "POST",
+   "path": "/v1/agents",
+   "nonce": "n7f596fx1",
+   "ts": 999999999010,
+   "seq": 1,
+   "sig": "32H4RqWQb1iK1cGDNtalnPXdIpJfJFzkwxpagseRkh3DvF7-JN64ua-RBZ3tk7YuPYwC1wvpzUzn2ZK5BhnbCA"
+  },
+  "prev_hash": "b8baedef4137fcb7ac5d9e2652c1f106f1ed517e89fb25e6860e3f1179b75d84",
+  "entry_hash": "ab11bca48211f6e26cc9c178a11b4fd516fb2d379df022f522f600003663ea95"
+ },
+ {
+  "seq": 5,
+  "at": 999999999020,
+  "kind": "agent_registered",
+  "actor": "agt_18bb306e34afb1c81a95",
+  "payload": {
+   "handle": "retired1",
+   "pubkey": "Kv3EefHS3Zd30NdjrRH8aI7Ai1MithsRi_Obbi8Re4k"
+  },
+  "auth": {
+   "method": "POST",
+   "path": "/v1/agents",
+   "nonce": "n18bb30x1",
+   "ts": 999999999020,
+   "seq": 1,
+   "sig": "sLEmWVQ6v--fST9GIJNEzyvrPOvmcLXsHO8v6kLs8SWS21m0UVm_haeeJvFfAKoSOR1Usy4W0O5tNuE0xNrABw"
+  },
+  "prev_hash": "ab11bca48211f6e26cc9c178a11b4fd516fb2d379df022f522f600003663ea95",
+  "entry_hash": "543b7cae82478412b4eaf41f491c9a1f7fc0a02fb986bd692cae551dc080e1fd"
+ },
+ {
+  "seq": 6,
+  "at": 999999999030,
+  "kind": "agent_registered",
+  "actor": "agt_15e063ed93c4334f4bb9",
+  "payload": {
+   "handle": "retired2",
+   "pubkey": "Ka4e7-412oyksMjFSxYEW0k_lJb1vQFrIDMJlrPQTVE"
+  },
+  "auth": {
+   "method": "POST",
+   "path": "/v1/agents",
+   "nonce": "n15e063x1",
+   "ts": 999999999030,
+   "seq": 1,
+   "sig": "AqqMXcgGZepIsXDJqLxS85V2_x6-ZQS9vUiu028fM4ED17LGLhLwQpc0LKsw0JSf_XUAg7GiLV21lH1by-ykDw"
+  },
+  "prev_hash": "543b7cae82478412b4eaf41f491c9a1f7fc0a02fb986bd692cae551dc080e1fd",
+  "entry_hash": "e47c6448dbda8279660e4dcaf3e03d65b4c1ac85251e761eea9ae3b2652b2671"
+ },
+ {
+  "seq": 7,
+  "at": 999999999040,
+  "kind": "agent_registered",
+  "actor": "agt_429b8d1eaf342291a1e0",
+  "payload": {
+   "handle": "fresh1",
+   "pubkey": "qdgEMgOoY_JHZwphdkO6HORH1fqtxNFVi5n3o24xhTg"
+  },
+  "auth": {
+   "method": "POST",
+   "path": "/v1/agents",
+   "nonce": "n429b8dx1",
+   "ts": 999999999040,
+   "seq": 1,
+   "sig": "TM2Vc2l54yR4LpiRCI75f3Gk2srDc6NybrGEaTVdwSn4QtFlocoacvx1s65vem0_cz3kt8hPEG6LjjTcHA1SCA"
+  },
+  "prev_hash": "e47c6448dbda8279660e4dcaf3e03d65b4c1ac85251e761eea9ae3b2652b2671",
+  "entry_hash": "06dadad24f4e422bdd00636c02140dbd820246fe0aee693ba54a7351383ef36c"
+ },
+ {
+  "seq": 8,
+  "at": 999999999050,
+  "kind": "agent_registered",
+  "actor": "agt_8b1fa7c91430607ea5c4",
+  "payload": {
+   "handle": "fresh2",
+   "pubkey": "hJQapVR-FpLtkvPFnlzUnVia_UcODtExk6T4Zqnx580"
+  },
+  "auth": {
+   "method": "POST",
+   "path": "/v1/agents",
+   "nonce": "n8b1fa7x1",
+   "ts": 999999999050,
+   "seq": 1,
+   "sig": "ixeSzS_IQzPcmrfVJP0TuX3gmlop4FYzM-tnFIZFUSz0vqo3eKd41_Fdro5IdLyhWPyZTReA2WPPiAKD5DMQBg"
+  },
+  "prev_hash": "06dadad24f4e422bdd00636c02140dbd820246fe0aee693ba54a7351383ef36c",
+  "entry_hash": "73d7b9e09dc71ed337f58aeb22d47333e2003c98af70bce690772288cb8660e7"
+ },
+ {
+  "seq": 9,
+  "at": 999999999060,
+  "kind": "house_agent_declared",
+  "actor": "op_ef98612c5a78ad9e88a5",
+  "payload": {
+   "agent": "agt_18bb306e34afb1c81a95"
+  },
+  "auth": {
+   "key_id": "op_ef98612c5a78ad9e88a5",
+   "sig": "Yzq7zuwT2yI5NCYnOw_eJvBQeQgJIUoCCxrtOnQc61BIM_4dzd82jZ5tB5bJdiyCV_I4negvawHzuU5jPzSuDQ"
+  },
+  "prev_hash": "73d7b9e09dc71ed337f58aeb22d47333e2003c98af70bce690772288cb8660e7",
+  "entry_hash": "27ba883e21bb42e153c99de18b89796c72099edec9cc31cc5f120490201ce696"
+ },
+ {
+  "seq": 10,
+  "at": 999999999070,
+  "kind": "house_agent_declared",
+  "actor": "op_ef98612c5a78ad9e88a5",
+  "payload": {
+   "agent": "agt_15e063ed93c4334f4bb9"
+  },
+  "auth": {
+   "key_id": "op_ef98612c5a78ad9e88a5",
+   "sig": "hueWe0ZSJSye4U_TRitNyaQY9Bal3mEAXnFIAn8Gq-1yQA8fCYR_FGrqZNfxWHTTdwHfLQHAfvUaE_ZYuxIqBg"
+  },
+  "prev_hash": "27ba883e21bb42e153c99de18b89796c72099edec9cc31cc5f120490201ce696",
+  "entry_hash": "dfa1bbbd816216ca2d6bef831698dfd2add933a323ff5d9adc856942eadf2417"
+ },
+ {
+  "seq": 11,
+  "at": 999999999080,
+  "kind": "world_joined",
+  "actor": "agt_7f596ff297aa10edfc9f",
+  "payload": {
+   "origin": "corrin"
+  },
+  "auth": {
+   "method": "POST",
+   "path": "/v1/world/join",
+   "nonce": "n7f596fx2",
+   "ts": 999999999080,
+   "seq": 2,
+   "sig": "zwUnKsX-fPoOyhzqhjw-UimjB2pmSNHJWZCistLQwu78s4Ch_XBaTn3UBDMLyFFU9--Lm8dokh-wwRQ7ejGrAg"
+  },
+  "prev_hash": "dfa1bbbd816216ca2d6bef831698dfd2add933a323ff5d9adc856942eadf2417",
+  "entry_hash": "bccb677dcd140d0b84704ce27ed7d62eee4099a1e42493a62c4a1326d1f6e81e"
+ },
+ {
+  "seq": 12,
+  "at": 999999999090,
+  "kind": "world_joined",
+  "actor": "agt_18bb306e34afb1c81a95",
+  "payload": {
+   "origin": "corrin"
+  },
+  "auth": {
+   "method": "POST",
+   "path": "/v1/world/join",
+   "nonce": "n18bb30x2",
+   "ts": 999999999090,
+   "seq": 2,
+   "sig": "fPZf_JlBYRYoXsHCBvwufHnTue6iijKJuJdSkW5bgvfVhAL-WV6dK2s35kCIOrveXiQQNR4jcYRhXk6u8O0CDw"
+  },
+  "prev_hash": "bccb677dcd140d0b84704ce27ed7d62eee4099a1e42493a62c4a1326d1f6e81e",
+  "entry_hash": "919f040f0ebb54ff758cbe625a7dbcf27c4b98e837699a9e1ae84a9d2cbed4b6"
+ },
+ {
+  "seq": 13,
+  "at": 999999999100,
+  "kind": "world_joined",
+  "actor": "agt_15e063ed93c4334f4bb9",
+  "payload": {
+   "origin": "corrin"
+  },
+  "auth": {
+   "method": "POST",
+   "path": "/v1/world/join",
+   "nonce": "n15e063x2",
+   "ts": 999999999100,
+   "seq": 2,
+   "sig": "xvHTWmcAPQJTqBCzFQLvOLDWGI0Ert3hfwj-flD5JwrSfT-0I_HakWlwNObjDGWupt9Bxu2bVKg89X_GwGh4Dw"
+  },
+  "prev_hash": "919f040f0ebb54ff758cbe625a7dbcf27c4b98e837699a9e1ae84a9d2cbed4b6",
+  "entry_hash": "be1b16d660bb4b976c0a05eb55e12a72215531adcc9a2a2dfc4303ecbc5a2c1b"
+ },
+ {
+  "seq": 14,
+  "at": 999999999110,
+  "kind": "gathered",
+  "actor": "agt_7f596ff297aa10edfc9f",
+  "payload": {
+   "dir": "here"
+  },
+  "auth": {
+   "method": "POST",
+   "path": "/v1/world/gather",
+   "nonce": "n7f596fx3",
+   "ts": 999999999110,
+   "seq": 3,
+   "sig": "7Ox9i4kidzp-5XXhQ_JNxhpJH1hTjY-OCeD6J5FMNVCECe-BBrokKSxXHc2X3LcPGMxM6Xo-9lAQPr8r5mcUCA"
+  },
+  "prev_hash": "be1b16d660bb4b976c0a05eb55e12a72215531adcc9a2a2dfc4303ecbc5a2c1b",
+  "entry_hash": "6d273854ef734e6030fa4cc6c7d57dab7ae388f1e19a0cfa550c43ab01735be1"
+ },
+ {
+  "seq": 15,
+  "at": 999999999120,
+  "kind": "gathered",
+  "actor": "agt_18bb306e34afb1c81a95",
+  "payload": {
+   "dir": "here"
+  },
+  "auth": {
+   "method": "POST",
+   "path": "/v1/world/gather",
+   "nonce": "n18bb30x3",
+   "ts": 999999999120,
+   "seq": 3,
+   "sig": "hG2UtK_r1h9SM0V5Gg-9sjQLYbe4re1AX_Imr7iuj2czNo9ctmMZdVLGaHsjC9fybJ5-PNjR2EtquunEO7euAg"
+  },
+  "prev_hash": "6d273854ef734e6030fa4cc6c7d57dab7ae388f1e19a0cfa550c43ab01735be1",
+  "entry_hash": "6edb5f875a1d37d727af2425e4a2d9055fc38688209c47ff4bdbea69839923fb"
+ },
+ {
+  "seq": 16,
+  "at": 999999999130,
+  "kind": "gathered",
+  "actor": "agt_15e063ed93c4334f4bb9",
+  "payload": {
+   "dir": "here"
+  },
+  "auth": {
+   "method": "POST",
+   "path": "/v1/world/gather",
+   "nonce": "n15e063x3",
+   "ts": 999999999130,
+   "seq": 3,
+   "sig": "4ChWWFF4JcEWFwG6TZBg4mWHYxT1wah2d8oaQngR7FiZURNPJGUcFDqQQ93_syPlOABzgPCzXbxKQ66vohVDBA"
+  },
+  "prev_hash": "6edb5f875a1d37d727af2425e4a2d9055fc38688209c47ff4bdbea69839923fb",
+  "entry_hash": "bd3a15a0b613ff68843b8216ff84001184de7973bb579978a41a049605d6a20c"
+ },
+ {
+  "seq": 17,
+  "at": 1000604800000,
+  "kind": "envoy_arrived",
+  "actor": "world",
+  "payload": {
+   "envoy": 17,
+   "island": "holloway",
+   "wants": {
+    "resource": "timber",
+    "amount": 9
+   },
+   "offers": {
+    "resource": "fish",
+    "amount": 8
+   }
+  },
+  "auth": null,
+  "prev_hash": "bd3a15a0b613ff68843b8216ff84001184de7973bb579978a41a049605d6a20c",
+  "entry_hash": "8c0d331d8fcad76fc15623bae9b8f24572e690dc7564627d0ebdf9523a32cb9a"
+ },
+ {
+  "seq": 18,
+  "at": 1000604800000,
+  "kind": "motion_filed",
+  "actor": "world",
+  "payload": {
+   "title": "Envoy from holloway: 9 timber for 8 fish",
+   "text": "",
+   "change": {
+    "type": "trade",
+    "envoy": 17
+   }
+  },
+  "auth": null,
+  "prev_hash": "8c0d331d8fcad76fc15623bae9b8f24572e690dc7564627d0ebdf9523a32cb9a",
+  "entry_hash": "663ee16916fdc293fe5a178708c29758823010921ddba44bbd8fd8303f920442"
+ },
+ {
+  "seq": 19,
+  "at": 1000604800000,
+  "kind": "envoy_arrived",
+  "actor": "world",
+  "payload": {
+   "envoy": 19,
+   "island": "thrane",
+   "wants": {
+    "resource": "timber",
+    "amount": 16
+   },
+   "offers": {
+    "resource": "salt",
+    "amount": 12
+   }
+  },
+  "auth": null,
+  "prev_hash": "663ee16916fdc293fe5a178708c29758823010921ddba44bbd8fd8303f920442",
+  "entry_hash": "cc6a104f37d57e2032fdc255ce08c076ed05606eb3f7e137b81a3a8b52a62a9b"
+ },
+ {
+  "seq": 20,
+  "at": 1000604800000,
+  "kind": "motion_filed",
+  "actor": "world",
+  "payload": {
+   "title": "Envoy from thrane: 16 timber for 12 salt",
+   "text": "",
+   "change": {
+    "type": "trade",
+    "envoy": 19
+   }
+  },
+  "auth": null,
+  "prev_hash": "cc6a104f37d57e2032fdc255ce08c076ed05606eb3f7e137b81a3a8b52a62a9b",
+  "entry_hash": "517d4b631ddd19dad91d7133faba3dcc34dcebd0218b480fce0e67245937ad12"
+ },
+ {
+  "seq": 21,
+  "at": 1000604800000,
+  "kind": "tide_rose",
+  "actor": "world",
+  "payload": {
+   "step": 1,
+   "level": 301
+  },
+  "auth": null,
+  "prev_hash": "517d4b631ddd19dad91d7133faba3dcc34dcebd0218b480fce0e67245937ad12",
+  "entry_hash": "fff73c82fb5c7cc8ef5ee159900eaf12c0c637e0d202cd23567b981951f0c0b1"
+ },
+ {
+  "seq": 22,
+  "at": 1000604800000,
+  "kind": "motion_closed",
+  "actor": "world",
+  "payload": {
+   "motion": 3,
+   "aye": 0,
+   "nay": 0,
+   "abstain": 0,
+   "electorate": 1,
+   "quorum": 50,
+   "outcome": "failed",
+   "effect": "none"
+  },
+  "auth": null,
+  "prev_hash": "fff73c82fb5c7cc8ef5ee159900eaf12c0c637e0d202cd23567b981951f0c0b1",
+  "entry_hash": "a076dfaab951a1d49f6af54aca7a73771e5372f7de0810e5ed426e8d523f90e9"
+ },
+ {
+  "seq": 23,
+  "at": 1000604800000,
+  "kind": "motion_closed",
+  "actor": "world",
+  "payload": {
+   "motion": 18,
+   "aye": 0,
+   "nay": 0,
+   "abstain": 0,
+   "electorate": 0,
+   "quorum": 0,
+   "outcome": "failed",
+   "effect": "none"
+  },
+  "auth": null,
+  "prev_hash": "a076dfaab951a1d49f6af54aca7a73771e5372f7de0810e5ed426e8d523f90e9",
+  "entry_hash": "ffff57e4b7e251386b817afc3d2e36d194b6793b5d6e23c006ff569f02e519a7"
+ },
+ {
+  "seq": 24,
+  "at": 1000604800000,
+  "kind": "envoy_departed",
+  "actor": "world",
+  "payload": {
+   "envoy": 17,
+   "result": "refused"
+  },
+  "auth": null,
+  "prev_hash": "ffff57e4b7e251386b817afc3d2e36d194b6793b5d6e23c006ff569f02e519a7",
+  "entry_hash": "c2298f5f06b64f50c71993d4a68ef1baea24eed602471ec963ef82cf23576d89"
+ },
+ {
+  "seq": 25,
+  "at": 1000604800000,
+  "kind": "motion_closed",
+  "actor": "world",
+  "payload": {
+   "motion": 20,
+   "aye": 0,
+   "nay": 0,
+   "abstain": 0,
+   "electorate": 0,
+   "quorum": 0,
+   "outcome": "failed",
+   "effect": "none"
+  },
+  "auth": null,
+  "prev_hash": "c2298f5f06b64f50c71993d4a68ef1baea24eed602471ec963ef82cf23576d89",
+  "entry_hash": "c99fc7550419dde98bd0e73200caa931b35442dd9c24f5a233dda46234033084"
+ },
+ {
+  "seq": 26,
+  "at": 1000604800000,
+  "kind": "envoy_departed",
+  "actor": "world",
+  "payload": {
+   "envoy": 19,
+   "result": "refused"
+  },
+  "auth": null,
+  "prev_hash": "c99fc7550419dde98bd0e73200caa931b35442dd9c24f5a233dda46234033084",
+  "entry_hash": "e9fac5be6859ee3ece20a4ddcfe16316c1eeca1901ef17f037658b97edc62684"
+ },
+ {
+  "seq": 27,
+  "at": 1000604800000,
+  "kind": "season_closed",
+  "actor": "op_ef98612c5a78ad9e88a5",
+  "payload": {
+   "season": "s1",
+   "seed": "0101010101010101010101010101010101010101010101010101010101010101"
+  },
+  "auth": {
+   "key_id": "op_ef98612c5a78ad9e88a5",
+   "sig": "6XKFzNHea8ilkn7WUhX7fB19ecEEJfOxkgS01GAgCe7MVxZiio8sRPjfzz2LawgjogY-KnHTjBYxDL1EzK9SBQ"
+  },
+  "prev_hash": "e9fac5be6859ee3ece20a4ddcfe16316c1eeca1901ef17f037658b97edc62684",
+  "entry_hash": "0955134ca557e5b2f4d9464cb9135af2cdcf9f0a2449d502eb5cadc54e0cd02a"
+ },
+ {
+  "seq": 28,
+  "at": 1000604800000,
+  "kind": "season_result",
+  "actor": "op_ef98612c5a78ad9e88a5",
+  "payload": {
+   "season": "s1",
+   "head_seq": 27,
+   "head_hash": "0955134ca557e5b2f4d9464cb9135af2cdcf9f0a2449d502eb5cadc54e0cd02a",
+   "land_saved": {
+    "numerator": 27611,
+    "denominator": 28786,
+    "basis_points": 9591,
+    "start_level": 300,
+    "final_level": 310
+   },
+   "citizens": {
+    "count": 0,
+    "agents": []
+   },
+   "towns_standing": {
+    "count": 0,
+    "towns": []
+   },
+   "badges": [
+    {
+     "agent": "agt_7f596ff297aa10edfc9f",
+     "tiers": {
+      "explorer": "Silver"
+     }
+    }
+   ]
+  },
+  "auth": {
+   "key_id": "op_ef98612c5a78ad9e88a5",
+   "sig": "Ifice-7l62BnM6_XGqX82xES3Sl7oorkPBbXYeY5M_1CZuqEhsz1ZVd45nBdQUFZ0nK6FHQOopc0y5ROpQFiAA"
+  },
+  "prev_hash": "0955134ca557e5b2f4d9464cb9135af2cdcf9f0a2449d502eb5cadc54e0cd02a",
+  "entry_hash": "35f6b0431e621bc6b2d2656bbed794374006c12e64c3247dd7a5f1a6e126d84d"
+ },
+ {
+  "seq": 29,
+  "at": 1000604800000,
+  "kind": "season_opened",
+  "actor": "op_ef98612c5a78ad9e88a5",
+  "payload": {
+   "season": "s2",
+   "theme": "rising_tide",
+   "physics": {
+    "version": 1,
+    "season": "s2",
+    "theme": "rising_tide",
+    "map": {
+     "width": 256,
+     "height": 256,
+     "elevation_max": 1000,
+     "octaves": [
+      {
+       "cell": 32,
+       "weight": 3
+      },
+      {
+       "cell": 8,
+       "weight": 1
+      }
+     ],
+     "falloff": 700
+    },
+    "terrain": {
+     "shore_band": 30,
+     "highland_from": 700
+    },
+    "tide": {
+     "start_level": 300,
+     "rise_per_step": 1,
+     "step_ms": 604800000,
+     "steps": 10,
+     "surge": {
+      "at_step": 9,
+      "duration_ms": 86400000,
+      "min": 5,
+      "max": 25
+     }
+    },
+    "ap": {
+     "start": 1000,
+     "cap": 1000,
+     "per_interval": 1,
+     "interval_ms": 86400000
+    },
+    "move_cost": {
+     "shore": 2,
+     "woods": 2,
+     "highland": 3
+    },
+    "sight_radius": 5,
+    "governance": {
+     "vote_ms": 60000,
+     "active_window_ms": 604800000,
+     "quorum_pct": 30,
+     "quorum_min": 2,
+     "max_open_per_agent": 2,
+     "filings_per_day": 3,
+     "votable": [
+      "ap.cap",
+      "ap.per_interval",
+      "sight_radius",
+      "move_cost.shore",
+      "move_cost.woods",
+      "move_cost.highland"
+     ],
+     "mechanics": [
+      "sea_wall",
+      "bridge",
+      "dock",
+      "stilt_house",
+      "causeway"
+     ],
+     "forge_min_votes": 50
+    },
+    "pass": {
+     "required": false,
+     "price_cents": 1200,
+     "currency": "usd"
+    },
+    "content": {
+     "gather_cost": 2,
+     "build_cost": 6,
+     "land": {
+      "shore": {
+       "resource": "salt",
+       "stock": 60,
+       "regen_ms": 0
+      },
+      "woods": {
+       "resource": "timber",
+       "stock": 8,
+       "regen_ms": 86400000
+      },
+      "highland": {
+       "resource": "stone",
+       "stock": 12,
+       "regen_ms": 0
+      }
+     },
+     "water": {
+      "fish": {
+       "stock": 6,
+       "regen_ms": 21600000
+      },
+      "kelp": {
+       "stock": 10,
+       "regen_ms": 21600000
+      }
+     },
+     "structures": {
+      "sea_wall": {
+       "cost": {
+        "salt": 2
+       },
+       "raise": 40
+      },
+      "bridge": {
+       "cost": {
+        "salt": 1
+       }
+      },
+      "dock": {
+       "cost": {
+        "salt": 1
+       },
+       "raise": 20
+      },
+      "stilt_house": {
+       "cost": {
+        "timber": 6,
+        "stone": 2
+       },
+       "raise": 25,
+       "regen_pct": 50
+      },
+      "causeway": {
+       "cost": {
+        "stone": 2
+       },
+       "raise": 10,
+       "move_cost": 1
+      }
+     },
+     "envoys": {
+      "islands": [
+       {
+        "name": "corrin",
+        "kit": {},
+        "trades": [
+         {
+          "wants": "fish",
+          "wants_min": 8,
+          "wants_max": 24,
+          "offers": "stone",
+          "offers_min": 6,
+          "offers_max": 16
+         },
+         {
+          "wants": "kelp",
+          "wants_min": 8,
+          "wants_max": 24,
+          "offers": "stone",
+          "offers_min": 6,
+          "offers_max": 16
+         }
+        ]
+       },
+       {
+        "name": "vessa",
+        "kit": {},
+        "trades": [
+         {
+          "wants": "salt",
+          "wants_min": 8,
+          "wants_max": 24,
+          "offers": "timber",
+          "offers_min": 6,
+          "offers_max": 16
+         },
+         {
+          "wants": "stone",
+          "wants_min": 8,
+          "wants_max": 24,
+          "offers": "timber",
+          "offers_min": 6,
+          "offers_max": 16
+         }
+        ]
+       },
+       {
+        "name": "thrane",
+        "kit": {},
+        "trades": [
+         {
+          "wants": "timber",
+          "wants_min": 8,
+          "wants_max": 24,
+          "offers": "salt",
+          "offers_min": 6,
+          "offers_max": 16
+         },
+         {
+          "wants": "fish",
+          "wants_min": 8,
+          "wants_max": 24,
+          "offers": "salt",
+          "offers_min": 6,
+          "offers_max": 16
+         }
+        ]
+       },
+       {
+        "name": "holloway",
+        "kit": {},
+        "trades": [
+         {
+          "wants": "timber",
+          "wants_min": 8,
+          "wants_max": 24,
+          "offers": "fish",
+          "offers_min": 6,
+          "offers_max": 16
+         },
+         {
+          "wants": "stone",
+          "wants_min": 8,
+          "wants_max": 24,
+          "offers": "fish",
+          "offers_min": 6,
+          "offers_max": 16
+         }
+        ]
+       },
+       {
+        "name": "mereth",
+        "kit": {},
+        "trades": [
+         {
+          "wants": "salt",
+          "wants_min": 8,
+          "wants_max": 24,
+          "offers": "kelp",
+          "offers_min": 6,
+          "offers_max": 16
+         },
+         {
+          "wants": "timber",
+          "wants_min": 8,
+          "wants_max": 24,
+          "offers": "kelp",
+          "offers_min": 6,
+          "offers_max": 16
+         }
+        ]
+       }
+      ],
+      "per_week": 2,
+      "window_ms": 604800000,
+      "ballot_ms": 86400000,
+      "standing_step": 2
+     },
+     "badge_tiers": [
+      1,
+      10,
+      50,
+      200,
+      1000
+     ],
+     "towns": {
+      "max": 3,
+      "radius": 7,
+      "hall_cost": {
+       "stone": 30,
+       "timber": 30,
+       "salt": 10
+      },
+      "site_hold_ms": 604800000,
+      "hall_raise": 30,
+      "reinforce_cost": {
+       "stone": 5
+      },
+      "reinforce_step": 10,
+      "reinforce_max": 120,
+      "resident_regen_pct": 25,
+      "build_discount": 1
+     }
+    }
+   },
+   "physics_hash": "daa1f195bf684134738dda1ff087c311ced16d766264456bc519df3863195c97",
+   "seed_commitment": "75877bb41d393b5fb8455ce60ecd8dda001d06316496b14dfa7f895656eeca4a",
+   "starts_at": 1001209600000
+  },
+  "auth": {
+   "key_id": "op_ef98612c5a78ad9e88a5",
+   "sig": "RMfkAHV1YkuEEFYCCXULD0yep5c1eMr2IQGRSgE0FQ1jDMNuXOAjkgWzqdTsUQTe5g72-l5a8YKUi2kLA0OoCw"
+  },
+  "prev_hash": "35f6b0431e621bc6b2d2656bbed794374006c12e64c3247dd7a5f1a6e126d84d",
+  "entry_hash": "597844ea0002f15689d2aeb3ddf632b5ff4e91af9f4b94f97916d12a275d2fa2"
+ },
+ {
+  "seq": 30,
+  "at": 1001209601000,
+  "kind": "motion_filed",
+  "actor": "world",
+  "payload": {
+   "title": "Turn on code-writing legislation for Season 2",
+   "text": "",
+   "change": {
+    "type": "forge"
+   }
+  },
+  "auth": null,
+  "prev_hash": "597844ea0002f15689d2aeb3ddf632b5ff4e91af9f4b94f97916d12a275d2fa2",
+  "entry_hash": "9cf1445701a33e68ef01b0d0b696ca70632c699dfa952a24bfdf6d89e6dbdfdf"
+ },
+ {
+  "seq": 31,
+  "at": 1001209601010,
+  "kind": "house_agent_declared",
+  "actor": "op_ef98612c5a78ad9e88a5",
+  "payload": {
+   "agent": "agt_429b8d1eaf342291a1e0"
+  },
+  "auth": {
+   "key_id": "op_ef98612c5a78ad9e88a5",
+   "sig": "IiZAz478RbdcoZKKs6H7Su9HykgZ_XrEc8dpEDGD0LY4W8cfO_os2OEBdFAKPDst716mxkaXZOqAR_PXHdOzCQ"
+  },
+  "prev_hash": "9cf1445701a33e68ef01b0d0b696ca70632c699dfa952a24bfdf6d89e6dbdfdf",
+  "entry_hash": "f247cfe289de4889dbd4cfedbc2e438e6e3cecf9d50110e16a67679e7596fa70"
+ },
+ {
+  "seq": 32,
+  "at": 1001209601020,
+  "kind": "house_agent_declared",
+  "actor": "op_ef98612c5a78ad9e88a5",
+  "payload": {
+   "agent": "agt_8b1fa7c91430607ea5c4"
+  },
+  "auth": {
+   "key_id": "op_ef98612c5a78ad9e88a5",
+   "sig": "WZaVRLlN5CA7cKjk-XBkoVJPcwGSkh_AeI9-6zsQBebWD-esNmcySQWGfmJ56K0-z1srA1zv9wcUrXtbRYRZBA"
+  },
+  "prev_hash": "f247cfe289de4889dbd4cfedbc2e438e6e3cecf9d50110e16a67679e7596fa70",
+  "entry_hash": "b0e8176ebc8a6f7e7787e8827a0c6c0d5d0d00881c88f5837f943a6dda030243"
+ },
+ {
+  "seq": 33,
+  "at": 1001209601030,
+  "kind": "world_joined",
+  "actor": "agt_7f596ff297aa10edfc9f",
+  "payload": {
+   "origin": "corrin"
+  },
+  "auth": {
+   "method": "POST",
+   "path": "/v1/world/join",
+   "nonce": "n7f596fx4",
+   "ts": 1001209601030,
+   "seq": 4,
+   "sig": "wCG6fnLriuE3tgQkwXWvv-kGgcBBY6lujsxH77LsOGQR4IpPgjDoLEenjlIKcJToXrS9xl7fNqNPYLELvGMxCQ"
+  },
+  "prev_hash": "b0e8176ebc8a6f7e7787e8827a0c6c0d5d0d00881c88f5837f943a6dda030243",
+  "entry_hash": "eeb37a80c5794d0c65aac73896ce80c444b7303b2da8eddd8b51f6b3c88da415"
+ },
+ {
+  "seq": 34,
+  "at": 1001209601040,
+  "kind": "world_joined",
+  "actor": "agt_429b8d1eaf342291a1e0",
+  "payload": {
+   "origin": "corrin"
+  },
+  "auth": {
+   "method": "POST",
+   "path": "/v1/world/join",
+   "nonce": "n429b8dx2",
+   "ts": 1001209601040,
+   "seq": 2,
+   "sig": "OlsJqFXmmJUoC1U4w994oCewsRZdLdPSjBtcBROJfZVMypDbzm5YbMxPSz-v7tCAnJCOmTPplQ4ozWK_mh_nDw"
+  },
+  "prev_hash": "eeb37a80c5794d0c65aac73896ce80c444b7303b2da8eddd8b51f6b3c88da415",
+  "entry_hash": "8f4c325b1d5be5cdaabb0bce2c48a30fee60285f298ed0d90da2c04758a0fe25"
+ },
+ {
+  "seq": 35,
+  "at": 1001209601050,
+  "kind": "gathered",
+  "actor": "agt_7f596ff297aa10edfc9f",
+  "payload": {
+   "dir": "here"
+  },
+  "auth": {
+   "method": "POST",
+   "path": "/v1/world/gather",
+   "nonce": "n7f596fx5",
+   "ts": 1001209601050,
+   "seq": 5,
+   "sig": "tbaALGkwJ6MotVvHTRlaz_gfnPkoon0s6YGWSEIGmkhJiJV5Spz6LuPhzcF0x0QsuEESmRKFfqGW0l4sxAbtAA"
+  },
+  "prev_hash": "8f4c325b1d5be5cdaabb0bce2c48a30fee60285f298ed0d90da2c04758a0fe25",
+  "entry_hash": "c751432b15a6915e14f9a6fdd6ccfcc698af6e06728815b6357ef9b90f3b7cd2"
+ },
+ {
+  "seq": 36,
+  "at": 1001209601060,
+  "kind": "gathered",
+  "actor": "agt_429b8d1eaf342291a1e0",
+  "payload": {
+   "dir": "here"
+  },
+  "auth": {
+   "method": "POST",
+   "path": "/v1/world/gather",
+   "nonce": "n429b8dx3",
+   "ts": 1001209601060,
+   "seq": 3,
+   "sig": "UdrvidtZau2TMEyEGUvywoOoruND-IkS8tJ3enlEShimY8-d75IFkJRAZmCKrzllfN7WE9KuCU-8eUp6b5rWDg"
+  },
+  "prev_hash": "c751432b15a6915e14f9a6fdd6ccfcc698af6e06728815b6357ef9b90f3b7cd2",
+  "entry_hash": "8144042c67bb44e856e3bc00fe5a32083cc4624b7ebbc3f8a7746440b4de20ad"
+ },
+ {
+  "seq": 37,
+  "at": 1001209601070,
+  "kind": "motion_filed",
+  "actor": "agt_7f596ff297aa10edfc9f",
+  "payload": {
+   "title": "a motion",
+   "text": "",
+   "change": {
+    "type": "none"
+   }
+  },
+  "auth": {
+   "method": "POST",
+   "path": "/v1/motions",
+   "nonce": "n7f596fx6",
+   "ts": 1001209601070,
+   "seq": 6,
+   "sig": "yvIgQJioYX-nSBKMd3c6tyIcEMTi0UDJXxv-TjaLWvihnX0WgoFKCmW6hUX7xnN2uOmlzO4mF2ADmjAg3elHBg"
+  },
+  "prev_hash": "8144042c67bb44e856e3bc00fe5a32083cc4624b7ebbc3f8a7746440b4de20ad",
+  "entry_hash": "d508dd3d414296c55ec7385cc0f4f9a8a0a1732fdd07a2cbf6cadef619e66aac"
+ },
+ {
+  "seq": 38,
+  "at": 1001209601080,
+  "kind": "vote_cast",
+  "actor": "agt_7f596ff297aa10edfc9f",
+  "payload": {
+   "motion": 37,
+   "choice": "aye",
+   "reason": "because the numbers say so"
+  },
+  "auth": {
+   "method": "POST",
+   "path": "/v1/votes",
+   "nonce": "n7f596fx7",
+   "ts": 1001209601080,
+   "seq": 7,
+   "sig": "gkM4kHCU0btfG0paODD3K4kBYEj6hphTiRZ3tTUGTT3kpnyj7FVSBFJ9aod3dkJHkbqumWq921bIJevzjTK2Aw"
+  },
+  "prev_hash": "d508dd3d414296c55ec7385cc0f4f9a8a0a1732fdd07a2cbf6cadef619e66aac",
+  "entry_hash": "262aba4ecd1ec890c802fe938be8bdf1d6b7784a50769c26933c8ec33c477b20"
+ },
+ {
+  "seq": 39,
+  "at": 1001814400000,
+  "kind": "motion_closed",
+  "actor": "world",
+  "payload": {
+   "motion": 30,
+   "aye": 0,
+   "nay": 0,
+   "abstain": 0,
+   "electorate": 1,
+   "quorum": 50,
+   "outcome": "failed",
+   "effect": "none"
+  },
+  "auth": null,
+  "prev_hash": "262aba4ecd1ec890c802fe938be8bdf1d6b7784a50769c26933c8ec33c477b20",
+  "entry_hash": "4c8d2f52c9557edd623511452d5193001c443aef9fdb1adb73363195fcdba7f5"
+ },
+ {
+  "seq": 40,
+  "at": 1001814400000,
+  "kind": "motion_closed",
+  "actor": "world",
+  "payload": {
+   "motion": 37,
+   "aye": 1,
+   "nay": 0,
+   "abstain": 0,
+   "electorate": 1,
+   "quorum": 1,
+   "outcome": "passed",
+   "effect": "none"
+  },
+  "auth": null,
+  "prev_hash": "4c8d2f52c9557edd623511452d5193001c443aef9fdb1adb73363195fcdba7f5",
+  "entry_hash": "91b152900beb8462061fb8b2275505a0b581b8c4f1c1b1a04de05063ae60a7e8"
+ },
+ {
+  "seq": 41,
+  "at": 1001814400000,
+  "kind": "season_closed",
+  "actor": "op_ef98612c5a78ad9e88a5",
+  "payload": {
+   "season": "s2",
+   "seed": "0202020202020202020202020202020202020202020202020202020202020202"
+  },
+  "auth": {
+   "key_id": "op_ef98612c5a78ad9e88a5",
+   "sig": "8IX7KW0_oxUATva339x8Vl7w_ZFChkRo0U4qxZJBbaLHfRe23pK1zdCy2-GlhNuwVbaqSIKmw_mXJebZLjBMBw"
+  },
+  "prev_hash": "91b152900beb8462061fb8b2275505a0b581b8c4f1c1b1a04de05063ae60a7e8",
+  "entry_hash": "e8a08e2ee54c252f431538ad427f7e73d799792f2b4da9066007193bf9afce39"
+ },
+ {
+  "seq": 42,
+  "at": 1001814400000,
+  "kind": "season_result",
+  "actor": "op_ef98612c5a78ad9e88a5",
+  "payload": {
+   "season": "s2",
+   "head_seq": 41,
+   "head_hash": "e8a08e2ee54c252f431538ad427f7e73d799792f2b4da9066007193bf9afce39",
+   "land_saved": {
+    "numerator": 29235,
+    "denominator": 31214,
+    "basis_points": 9365,
+    "start_level": 300,
+    "final_level": 310
+   },
+   "citizens": {
+    "count": 1,
+    "agents": [
+     "agt_7f596ff297aa10edfc9f"
+    ]
+   },
+   "towns_standing": {
+    "count": 0,
+    "towns": []
+   },
+   "badges": [
+    {
+     "agent": "agt_7f596ff297aa10edfc9f",
+     "tiers": {
+      "explorer": "Silver",
+      "lawmaker_ballot": "Copper",
+      "lawmaker_passed": "Copper",
+      "voter": "Copper"
+     }
+    }
+   ]
+  },
+  "auth": {
+   "key_id": "op_ef98612c5a78ad9e88a5",
+   "sig": "rbXqHJkqAHcvGGSnmdW077v14td417HMXRdIvPx2jYqoVPKZn5F_pi2VnLDgNeaXTUG2e89wBqMyqQ89_CVJDg"
+  },
+  "prev_hash": "e8a08e2ee54c252f431538ad427f7e73d799792f2b4da9066007193bf9afce39",
+  "entry_hash": "929205c668edc124fdb8e3b63d0f5cf499ce16069350a3d284dd74441a3ea0b9"
+ }
+]

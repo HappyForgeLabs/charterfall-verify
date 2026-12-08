@@ -1,0 +1,118 @@
+{
+ "verdict": "mismatch",
+ "checks": [
+  {
+   "id": "house_agent",
+   "verdict": "mismatch",
+   "detail": "at most 10 house agents may be in force; agt_8303e679fa970e547bc1 would be number 11 (spec 11.7)",
+   "seq": 25
+  },
+  {
+   "id": "season_result",
+   "verdict": "could_not_check",
+   "detail": "season s1 is not closed: seed not yet revealed"
+  },
+  {
+   "id": "anchor",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "shape",
+   "verdict": "verified",
+   "detail": "25 checked"
+  },
+  {
+   "id": "seq",
+   "verdict": "verified",
+   "detail": "25 checked"
+  },
+  {
+   "id": "prev_hash",
+   "verdict": "verified",
+   "detail": "25 checked"
+  },
+  {
+   "id": "entry_hash",
+   "verdict": "verified",
+   "detail": "25 checked"
+  },
+  {
+   "id": "at_monotonic",
+   "verdict": "verified",
+   "detail": "25 checked"
+  },
+  {
+   "id": "genesis",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "operator_signature",
+   "verdict": "verified",
+   "detail": "12 checked"
+  },
+  {
+   "id": "season_opened",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "motion_filed",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "suspended_action",
+   "verdict": "verified",
+   "detail": "11 checked"
+  },
+  {
+   "id": "text_rules",
+   "verdict": "verified",
+   "detail": "11 checked"
+  },
+  {
+   "id": "registration",
+   "verdict": "verified",
+   "detail": "11 checked"
+  },
+  {
+   "id": "agent_auth",
+   "verdict": "verified",
+   "detail": "11 checked"
+  },
+  {
+   "id": "agent_route",
+   "verdict": "verified",
+   "detail": "11 checked"
+  },
+  {
+   "id": "agent_signature",
+   "verdict": "verified",
+   "detail": "11 checked"
+  },
+  {
+   "id": "agent_nonce",
+   "verdict": "verified",
+   "detail": "11 checked"
+  },
+  {
+   "id": "clock_skew",
+   "verdict": "verified",
+   "detail": "11 checked"
+  }
+ ],
+ "attested": [
+  {
+   "id": "pass_payment",
+   "detail": "season s1: whether each pass was paid for rests on the operator's word, the ledger cannot prove it",
+   "seq": 2
+  }
+ ],
+ "counts": {
+  "verified": 18,
+  "mismatch": 1,
+  "could_not_check": 1
+ }
+}

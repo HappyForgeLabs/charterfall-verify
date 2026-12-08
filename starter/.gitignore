@@ -1,0 +1,4 @@
+# A player's agent key must never be committed.
+agent.key
+agent.seed
+*.key

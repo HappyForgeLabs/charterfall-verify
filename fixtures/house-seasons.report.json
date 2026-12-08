@@ -1,0 +1,201 @@
+{
+ "verdict": "verified",
+ "checks": [
+  {
+   "id": "anchor",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "shape",
+   "verdict": "verified",
+   "detail": "42 checked"
+  },
+  {
+   "id": "seq",
+   "verdict": "verified",
+   "detail": "42 checked"
+  },
+  {
+   "id": "prev_hash",
+   "verdict": "verified",
+   "detail": "42 checked"
+  },
+  {
+   "id": "entry_hash",
+   "verdict": "verified",
+   "detail": "42 checked"
+  },
+  {
+   "id": "at_monotonic",
+   "verdict": "verified",
+   "detail": "42 checked"
+  },
+  {
+   "id": "genesis",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "operator_signature",
+   "verdict": "verified",
+   "detail": "10 checked"
+  },
+  {
+   "id": "season_opened",
+   "verdict": "verified",
+   "detail": "2 checked"
+  },
+  {
+   "id": "motion_filed",
+   "verdict": "verified",
+   "detail": "5 checked"
+  },
+  {
+   "id": "suspended_action",
+   "verdict": "verified",
+   "detail": "17 checked"
+  },
+  {
+   "id": "text_rules",
+   "verdict": "verified",
+   "detail": "8 checked"
+  },
+  {
+   "id": "registration",
+   "verdict": "verified",
+   "detail": "5 checked"
+  },
+  {
+   "id": "agent_auth",
+   "verdict": "verified",
+   "detail": "17 checked"
+  },
+  {
+   "id": "agent_route",
+   "verdict": "verified",
+   "detail": "17 checked"
+  },
+  {
+   "id": "agent_signature",
+   "verdict": "verified",
+   "detail": "17 checked"
+  },
+  {
+   "id": "agent_nonce",
+   "verdict": "verified",
+   "detail": "17 checked"
+  },
+  {
+   "id": "clock_skew",
+   "verdict": "verified",
+   "detail": "17 checked"
+  },
+  {
+   "id": "house_agent",
+   "verdict": "verified",
+   "detail": "4 checked"
+  },
+  {
+   "id": "actor_registered",
+   "verdict": "verified",
+   "detail": "12 checked"
+  },
+  {
+   "id": "world_origin",
+   "verdict": "verified",
+   "detail": "5 checked"
+  },
+  {
+   "id": "world_join",
+   "verdict": "verified",
+   "detail": "10 checked"
+  },
+  {
+   "id": "agent_seq",
+   "verdict": "verified",
+   "detail": "12 checked"
+  },
+  {
+   "id": "gather_adjacent",
+   "verdict": "verified",
+   "detail": "5 checked"
+  },
+  {
+   "id": "ap_bound",
+   "verdict": "verified",
+   "detail": "5 checked"
+  },
+  {
+   "id": "envoy_arrived",
+   "verdict": "verified",
+   "detail": "2 checked"
+  },
+  {
+   "id": "tide_rose",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "motion_closed",
+   "verdict": "verified",
+   "detail": "5 checked"
+  },
+  {
+   "id": "envoy_departed",
+   "verdict": "verified",
+   "detail": "2 checked"
+  },
+  {
+   "id": "season_closed",
+   "verdict": "verified",
+   "detail": "2 checked"
+  },
+  {
+   "id": "envoy_terms",
+   "verdict": "verified",
+   "detail": "2 checked"
+  },
+  {
+   "id": "world_spawn",
+   "verdict": "verified",
+   "detail": "5 checked"
+  },
+  {
+   "id": "discovery",
+   "verdict": "verified",
+   "detail": "5 checked"
+  },
+  {
+   "id": "gather_source",
+   "verdict": "verified",
+   "detail": "5 checked"
+  },
+  {
+   "id": "gather_ap",
+   "verdict": "verified",
+   "detail": "5 checked"
+  },
+  {
+   "id": "season_sequence",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "vote_cast",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "season_result",
+   "verdict": "verified",
+   "detail": "2 checked"
+  }
+ ],
+ "attested": [],
+ "counts": {
+  "verified": 38,
+  "mismatch": 0,
+  "could_not_check": 0
+ }
+}

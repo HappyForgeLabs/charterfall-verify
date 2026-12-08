@@ -1,0 +1,131 @@
+{
+  "description": "Public key acceptance vectors for spec/PROTOCOL.md section 2 (Acceptable public keys). Each hex is a raw 32 byte public key; accept says whether both verifiers and the server take it. reason is the class of refusal. The first 14 rows are every encoding of the 8 small order points that a decoder which ignores the canonical rules would read: 8 canonical, 6 non-canonical. Loaded by test/security/weak-keys-rule.test.ts and verifier-py/test_security_keys.py.",
+  "vectors": [
+    {
+      "hex": "0100000000000000000000000000000000000000000000000000000000000000",
+      "accept": false,
+      "reason": "small order",
+      "note": "canonical encoding of the identity point (0, 1)"
+    },
+    {
+      "hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "accept": false,
+      "reason": "small order",
+      "note": "canonical encoding of the point (0, -1), order 2"
+    },
+    {
+      "hex": "0000000000000000000000000000000000000000000000000000000000000000",
+      "accept": false,
+      "reason": "small order",
+      "note": "canonical encoding of a point of order 4 (y = 0)"
+    },
+    {
+      "hex": "0000000000000000000000000000000000000000000000000000000000000080",
+      "accept": false,
+      "reason": "small order",
+      "note": "canonical encoding of a point of order 4 (y = 0)"
+    },
+    {
+      "hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+      "accept": false,
+      "reason": "small order",
+      "note": "canonical encoding of a point of order 8"
+    },
+    {
+      "hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85",
+      "accept": false,
+      "reason": "small order",
+      "note": "canonical encoding of a point of order 8"
+    },
+    {
+      "hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+      "accept": false,
+      "reason": "small order",
+      "note": "canonical encoding of a point of order 8"
+    },
+    {
+      "hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+      "accept": false,
+      "reason": "small order",
+      "note": "canonical encoding of a point of order 8"
+    },
+    {
+      "hex": "0100000000000000000000000000000000000000000000000000000000000080",
+      "accept": false,
+      "reason": "non-canonical: x = 0 with the sign bit set",
+      "note": "the identity point with the sign bit set (01 00..00 80), used by both reviews"
+    },
+    {
+      "hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "accept": false,
+      "reason": "non-canonical: x = 0 with the sign bit set",
+      "note": "the order 2 point (0, -1) with the sign bit set"
+    },
+    {
+      "hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "accept": false,
+      "reason": "non-canonical: y >= p",
+      "note": "y = p, an order 4 point with y = 0"
+    },
+    {
+      "hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "accept": false,
+      "reason": "non-canonical: y >= p",
+      "note": "y = p with the sign bit set, the other order 4 point"
+    },
+    {
+      "hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "accept": false,
+      "reason": "non-canonical: y >= p",
+      "note": "y = p + 1, the identity point again (ee ff..ff 7f), used by both reviews"
+    },
+    {
+      "hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "accept": false,
+      "reason": "non-canonical: y >= p",
+      "note": "y = p + 1 with the sign bit set"
+    },
+    {
+      "hex": "f0ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "accept": false,
+      "reason": "non-canonical: y >= p",
+      "note": "y = p + 3, a non-canonical encoding of a point that is not of small order"
+    },
+    {
+      "hex": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "accept": false,
+      "reason": "non-canonical: y >= p",
+      "note": "all bits set"
+    },
+    {
+      "hex": "0200000000000000000000000000000000000000000000000000000000000000",
+      "accept": false,
+      "reason": "not on the curve",
+      "note": "y = 2 has no x on the curve"
+    },
+    {
+      "hex": "5866666666666666666666666666666666666666666666666666666666666666",
+      "accept": true,
+      "reason": null,
+      "note": "the base point B"
+    },
+    {
+      "hex": "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a",
+      "accept": true,
+      "reason": null,
+      "note": "RFC 8032 section 7.1 TEST 1 public key"
+    },
+    {
+      "hex": "da99e28ba529cdde35a25fba9059e78ecaee239f99755b9b1aa4f65df00803e2",
+      "accept": true,
+      "reason": null,
+      "note": "B plus a point of order 8: mixed order, not in the small order subgroup, so accepted"
+    },
+    {
+      "hex": "0300000000000000000000000000000000000000000000000000000000000000",
+      "accept": true,
+      "reason": null,
+      "note": "y = 3, canonical, on the curve, not of small order"
+    }
+  ]
+}
