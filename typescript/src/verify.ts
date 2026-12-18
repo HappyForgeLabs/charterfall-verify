@@ -32,6 +32,8 @@ export interface Check {
 
 /** The detail of a could_not_check that waits only for the open season's seed, revealed at its close (spec 7.3). */
 export const SEED_NOT_REVEALED = "seed not yet revealed";
+/** Spec 7.3: the seed must be revealed within this long after the season's scheduled end, or the ledger is a mismatch. */
+export const SEED_GRACE_MS = 7 * 86_400_000;
 const notClosedDetail = (season: string) => `season ${season} is not closed: ${SEED_NOT_REVEALED}`;
 const earlyCloseDetail = (motion: number) => `motion ${motion} was closed before its window ended and no season_closed follows yet`;
 const NOT_CLOSED = /^season [a-z0-9_]{1,32} is not closed: seed not yet revealed$/;
@@ -101,11 +103,26 @@ export function summarize(checks: Check[], attested: Attested[] = []): Report {
 }
 
 type Obj = Record<string, unknown>;
+/** A payload value as text for a detail line. Never throws: JSON can carry an object whose own toString is not a function. */
+function show(v: unknown): string {
+  try {
+    return typeof v === "string" ? v : (JSON.stringify(v) ?? typeof v);
+  } catch {
+    return "[unprintable]";
+  }
+}
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 const isInt = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v);
 const isHash = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{64}$/.test(v);
 const HANDLE = /^[a-z0-9_]{3,24}$/;
 /** Spec 6 and D25: the could_not_check detail when the reader brought neither a pinned genesis hash nor a signed checkpoint. */
+/** Spec 6, D25 and the 2026-12 review (H13): a pin, or a checkpoint short of the head, fixes only part of the history. Same words in verifier-py/verify.py. */
+export function anchorHeadNotAnchored(pinned: boolean, head: number, newestCheckpoint: number): string {
+  const fixed = pinned ? "key pinned" : "a checkpoint agrees";
+  const cp = newestCheckpoint > 0 ? `the newest agreeing checkpoint is at seq ${newestCheckpoint}` : "no checkpoint was supplied";
+  return `${fixed}, head not anchored: the head at seq ${head} is not vouched for by anything outside the world (${cp}). The genesis hash fixes only the operator key and a checkpoint only the history up to its seq, so entries after that could have been rewritten. Next step: pass --checkpoints with an operator-signed checkpoint at seq ${head} (the mirror's HEAD.json checkpoint, with the ledger the mirror holds)`;
+}
+
 export const ANCHOR_MISSING =
   "nothing anchors this ledger to the published history: pass the genesis hash (--genesis-hash, published in the mirror's HEAD.json and README) or a checkpoints file signed by an operator key";
 /** Spec 11.7 and D13. */
@@ -158,15 +175,16 @@ function shapeProblem(e: unknown): string | null {
 
 /** Never throws (spec 6): a verifier bug or an input nobody foresaw becomes a could_not_check report, not an exception. */
 export function verifyLedger(entries: unknown[], opts: VerifyOptions = {}): Report {
+  const collected: Check[] = [];
   try {
-    return verifyLedgerUnguarded(entries, opts);
+    return verifyLedgerUnguarded(entries, opts, collected);
   } catch (err) {
-    return summarize([{ id: "internal_error", verdict: "could_not_check", detail: `the verifier failed on this input: ${err instanceof Error ? err.message : String(err)}` }]);
+    // Whatever was found before the failure stands: a forged signature must not vanish behind an internal_error.
+    return summarize([...collected, { id: "internal_error", verdict: "could_not_check", detail: `the verifier failed on this input: ${err instanceof Error ? err.message : String(err)}` }]);
   }
 }
 
-function verifyLedgerUnguarded(entries: unknown[], opts: VerifyOptions): Report {
-  const checks: Check[] = [];
+function verifyLedgerUnguarded(entries: unknown[], opts: VerifyOptions, checks: Check[]): Report {
   const stats = new Map<string, { ok: number; bad: number }>();
   const stat = (id: string) => {
     let s = stats.get(id);
@@ -213,6 +231,8 @@ function verifyLedgerUnguarded(entries: unknown[], opts: VerifyOptions): Report 
   // The season in progress, rebuilt from season_opened and the world entries after it.
   interface SeasonState {
     physics: Physics;
+    /** seq of the season_opened entry */
+    openSeq: number;
     startsAt: number;
     commitment: string;
     lastStep: number;
@@ -293,114 +313,119 @@ function verifyLedgerUnguarded(entries: unknown[], opts: VerifyOptions): Report 
   const resultSeqs: number[] = [];
   let index = -1;
   for (const raw of entries) {
-    index++;
-    if (opts.onProgress && index % 2048 === 0) opts.onProgress(index, entries.length);
-    skipFeed = false;
-    joinRejected = false;
-    const problem = shapeProblem(raw);
-    const rawSeq = isObj(raw) && isInt(raw.seq) ? raw.seq : undefined;
-    if (problem) {
-      bad("shape", problem, rawSeq);
-      // Assume the malformed entry held its place so one bad row does not cascade.
-      prevSeq += 1;
-      prevHash = isObj(raw) && isHash(raw.entry_hash) ? raw.entry_hash : null;
-      continue;
-    }
-    ok("shape");
-    const e = raw as unknown as LedgerEntry;
-    if (Object.hasOwn(HIDEABLE, e.kind)) {
-      hideable.set(e.seq, { kind: e.kind, payload: e.payload });
-      mod.apply({ seq: e.seq, at: e.at, kind: e.kind, actor: e.actor, payload: e.payload });
-    }
-    const seasonBefore = season as SeasonState | null;
-    // Spec 11.2: every entry that can raise a tile moves the spawn key, counted before any of its own checks, so a
-    // refused or malformed one only splits keys (a missed duplicate the exact check still catches), never merges them.
-    if (seasonBefore !== null && !seasonBefore.closed && (e.kind === "built" || e.kind === "town_founded" || e.kind === "town_reinforced")) seasonBefore.raised++;
-
-    if (e.seq !== prevSeq + 1) bad("seq", `expected seq ${prevSeq + 1}, got ${e.seq}`, e.seq);
-    else ok("seq");
-    prevSeq = e.seq;
-
-    if (prevHash !== null) {
-      if (e.prev_hash !== prevHash) bad("prev_hash", `prev_hash ${e.prev_hash} does not match the previous entry_hash ${prevHash}`, e.seq);
-      else ok("prev_hash");
-    }
-
-    let recomputed: string | null = null;
     try {
-      recomputed = computeEntryHash(e);
-    } catch (err) {
-      bad("entry_hash", `cannot recompute: ${err instanceof Error ? err.message : String(err)}`, e.seq);
-    }
-    if (recomputed !== null) {
-      if (recomputed !== e.entry_hash) bad("entry_hash", `stored ${e.entry_hash}, recomputed ${recomputed}`, e.seq);
-      else ok("entry_hash");
-    }
-    prevHash = e.entry_hash;
-
-    if (e.at < prevAt) bad("at_monotonic", `at ${e.at} is earlier than the previous entry's ${prevAt}`, e.seq);
-    else ok("at_monotonic");
-    prevAt = Math.max(prevAt, e.at);
-
-    if (e.seq === 1) {
-      checkGenesis(e);
-    } else if (e.kind === "genesis") {
-      bad("genesis", "genesis kind appears after seq 1", e.seq);
-    }
-
-    if (pendingEarly.length > 0 && e.kind !== "motion_closed" && e.kind !== "envoy_departed") {
-      if (e.kind !== "season_closed") {
-        for (const p of pendingEarly) bad("motion_closed", `motion ${p.id} was closed before its window ended and the season did not close right after`, p.seq);
+      index++;
+      if (opts.onProgress && index % 2048 === 0) opts.onProgress(index, entries.length);
+      skipFeed = false;
+      joinRejected = false;
+      const problem = shapeProblem(raw);
+      const rawSeq = isObj(raw) && isInt(raw.seq) ? raw.seq : undefined;
+      if (problem) {
+        bad("shape", problem, rawSeq);
+        // Assume the malformed entry held its place so one bad row does not cascade.
+        prevSeq += 1;
+        prevHash = isObj(raw) && isHash(raw.entry_hash) ? raw.entry_hash : null;
+        continue;
       }
-      pendingEarly = [];
-    }
-    // No operator entry kind changes a motion, a vote, a tally or an outcome (spec 8.7).
-    const allowed = KIND_ACTORS[e.kind];
-    const actorClass = e.actor === "world" ? "world" : e.actor.startsWith("op_") ? "operator" : e.actor.startsWith("agt_") ? "agent" : "other";
-    // Spec 8.7: whatever its name, an operator entry of a motion_ or vote_ kind is a mismatch.
-    const wrongActor = allowed !== undefined && !(allowed as string[]).includes(actorClass)
-      ? `${allowed.map((c) => (c === "agent" ? "an agent" : c === "operator" ? "an operator" : "a world")).join(" or ")} entry${actorClass === "operator" && /^(motion_|vote_)/.test(e.kind) ? ": no operator entry changes a motion or a vote" : ""}`
-      : allowed === undefined && actorClass === "operator" && /^(motion_|vote_)/.test(e.kind)
-        ? "an agent or world entry: no operator entry changes a motion or a vote"
-        : null;
-    if (wrongActor !== null) {
-      bad("kind_actor", `${e.kind} must be ${wrongActor}, not by ${e.actor}`, e.seq);
-      skipFeed = true;
-    } else if (e.actor === "world") {
-      if (e.auth !== null) bad("world_entry", "world entries must have auth null", e.seq);
-      if (e.kind === "tide_rose" || e.kind === "surge_began" || e.kind === "surge_ended") {
-        checkTide(e);
-      } else if (e.kind === "motion_filed") {
-        checkForge(e);
-      } else if (e.kind === "motion_closed") {
-        checkClose(e);
-      } else if (e.kind === "envoy_arrived") {
-        checkArrival(e);
-      } else if (e.kind === "envoy_departed") {
-        checkDeparture(e);
-      } else if (e.kind === "town_founded" || e.kind === "town_lapsed" || e.kind === "town_lost") {
-        checkTownEntry(e);
-      } else if (e.kind === "agent_drowned") {
-        checkDrowned(e);
-      } else if (e.kind !== "genesis") {
-        cannot("world_entry", e.kind, `world entry kind ${e.kind} cannot be recomputed: phase 1 has no rules for it`, e.seq);
+      ok("shape");
+      const e = raw as unknown as LedgerEntry;
+      if (Object.hasOwn(HIDEABLE, e.kind)) {
+        hideable.set(e.seq, { kind: e.kind, payload: e.payload });
+        mod.apply({ seq: e.seq, at: e.at, kind: e.kind, actor: e.actor, payload: e.payload });
       }
-    } else if (e.actor.startsWith("op_")) {
-      checkOperator(e, recomputed ?? e.entry_hash);
-    } else if (e.actor.startsWith("agt_")) {
-      checkAgent(e);
-    } else {
-      bad("actor", `actor ${e.actor} is not world, an operator key id or an agent id`, e.seq);
-    }
+      const seasonBefore = season as SeasonState | null;
+      // Spec 11.2: every entry that can raise a tile moves the spawn key, counted before any of its own checks, so a
+      // refused or malformed one only splits keys (a missed duplicate the exact check still catches), never merges them.
+      if (seasonBefore !== null && !seasonBefore.closed && (e.kind === "built" || e.kind === "town_founded" || e.kind === "town_reinforced")) seasonBefore.raised++;
 
-    // A season_opened the checks rejected, or a governance entry that failed its own rules, never reaches the replay.
-    if (e.kind === "season_opened" && season === seasonBefore) skipFeed = true;
-    if (!skipFeed) {
+      if (e.seq !== prevSeq + 1) bad("seq", `expected seq ${prevSeq + 1}, got ${e.seq}`, e.seq);
+      else ok("seq");
+      prevSeq = e.seq;
+
+      if (prevHash !== null) {
+        if (e.prev_hash !== prevHash) bad("prev_hash", `prev_hash ${e.prev_hash} does not match the previous entry_hash ${prevHash}`, e.seq);
+        else ok("prev_hash");
+      }
+
+      let recomputed: string | null = null;
       try {
-        gov.apply(joinRejected ? { ...e, kind: "world_join_rejected" } : e);
-      } catch {
-        // The replay is a convenience for later checks; the entry's own check already spoke.
+        recomputed = computeEntryHash(e);
+      } catch (err) {
+        bad("entry_hash", `cannot recompute: ${err instanceof Error ? err.message : String(err)}`, e.seq);
       }
+      if (recomputed !== null) {
+        if (recomputed !== e.entry_hash) bad("entry_hash", `stored ${e.entry_hash}, recomputed ${recomputed}`, e.seq);
+        else ok("entry_hash");
+      }
+      prevHash = e.entry_hash;
+
+      if (e.at < prevAt) bad("at_monotonic", `at ${e.at} is earlier than the previous entry's ${prevAt}`, e.seq);
+      else ok("at_monotonic");
+      prevAt = Math.max(prevAt, e.at);
+
+      if (e.seq === 1) {
+        checkGenesis(e);
+      } else if (e.kind === "genesis") {
+        bad("genesis", "genesis kind appears after seq 1", e.seq);
+      }
+
+      if (pendingEarly.length > 0 && e.kind !== "motion_closed" && e.kind !== "envoy_departed") {
+        if (e.kind !== "season_closed") {
+          for (const p of pendingEarly) bad("motion_closed", `motion ${p.id} was closed before its window ended and the season did not close right after`, p.seq);
+        }
+        pendingEarly = [];
+      }
+      // No operator entry kind changes a motion, a vote, a tally or an outcome (spec 8.7).
+      const allowed = Object.hasOwn(KIND_ACTORS, e.kind) ? KIND_ACTORS[e.kind] : undefined;
+      const actorClass = e.actor === "world" ? "world" : e.actor.startsWith("op_") ? "operator" : e.actor.startsWith("agt_") ? "agent" : "other";
+      // Spec 8.7: whatever its name, an operator entry of a motion_ or vote_ kind is a mismatch.
+      const wrongActor = allowed !== undefined && !(allowed as string[]).includes(actorClass)
+        ? `${allowed.map((c) => (c === "agent" ? "an agent" : c === "operator" ? "an operator" : "a world")).join(" or ")} entry${actorClass === "operator" && /^(motion_|vote_)/.test(e.kind) ? ": no operator entry changes a motion or a vote" : ""}`
+        : allowed === undefined && actorClass === "operator" && /^(motion_|vote_)/.test(e.kind)
+          ? "an agent or world entry: no operator entry changes a motion or a vote"
+          : null;
+      if (wrongActor !== null) {
+        bad("kind_actor", `${e.kind} must be ${wrongActor}, not by ${e.actor}`, e.seq);
+        skipFeed = true;
+      } else if (e.actor === "world") {
+        if (e.auth !== null) bad("world_entry", "world entries must have auth null", e.seq);
+        if (e.kind === "tide_rose" || e.kind === "surge_began" || e.kind === "surge_ended") {
+          checkTide(e);
+        } else if (e.kind === "motion_filed") {
+          checkForge(e);
+        } else if (e.kind === "motion_closed") {
+          checkClose(e);
+        } else if (e.kind === "envoy_arrived") {
+          checkArrival(e);
+        } else if (e.kind === "envoy_departed") {
+          checkDeparture(e);
+        } else if (e.kind === "town_founded" || e.kind === "town_lapsed" || e.kind === "town_lost") {
+          checkTownEntry(e);
+        } else if (e.kind === "agent_drowned") {
+          checkDrowned(e);
+        } else if (e.kind !== "genesis") {
+          cannot("world_entry", e.kind, `world entry kind ${e.kind} cannot be recomputed: phase 1 has no rules for it`, e.seq);
+        }
+      } else if (e.actor.startsWith("op_")) {
+        checkOperator(e, recomputed ?? e.entry_hash);
+      } else if (e.actor.startsWith("agt_")) {
+        checkAgent(e);
+      } else {
+        bad("actor", `actor ${e.actor} is not world, an operator key id or an agent id`, e.seq);
+      }
+
+      // A season_opened the checks rejected, or a governance entry that failed its own rules, never reaches the replay.
+      if (e.kind === "season_opened" && season === seasonBefore) skipFeed = true;
+      if (!skipFeed) {
+        try {
+          gov.apply(joinRejected ? { ...e, kind: "world_join_rejected" } : e);
+        } catch {
+          // The replay is a convenience for later checks; the entry's own check already spoke.
+        }
+      }
+    } catch (err) {
+      // One entry the checks could not read is a mismatch on that entry; every check already collected stands (spec 6).
+      bad("entry_check", `the verifier could not check this entry: ${err instanceof Error ? err.message : String(err)}`, isObj(raw) && isInt(raw.seq) ? raw.seq : undefined);
     }
   }
 
@@ -503,7 +528,7 @@ function verifyLedgerUnguarded(entries: unknown[], opts: VerifyOptions): Report 
     let reason: string | null = null;
     try {
       const h = physicsHash(physics);
-      if (p.physics_hash !== h) reason = `physics_hash ${String(p.physics_hash)} differs from the hash of the published physics (${h})`;
+      if (p.physics_hash !== h) reason = `physics_hash ${show(p.physics_hash)} differs from the hash of the published physics (${h})`;
     } catch (err) {
       reason = `physics cannot be hashed: ${err instanceof Error ? err.message : String(err)}`;
     }
@@ -525,8 +550,8 @@ function verifyLedgerUnguarded(entries: unknown[], opts: VerifyOptions): Report 
       const n = /^s([1-9][0-9]*)$/.exec(prev.season);
       if (n && name !== `s${Number(n[1]) + 1}`) faults.push(`the season after ${prev.season} must be s${Number(n[1]) + 1}, got ${name}`);
       const reused = openedSeasons.find((x) => x.commitment === p.seed_commitment);
-      if (reused) faults.push(`seed_commitment ${String(p.seed_commitment)} was already used by season ${reused.season} (seq ${reused.seq}): a seed is never reused`);
-      if (lastClose && (p.starts_at as number) < lastClose.at) faults.push(`starts_at ${String(p.starts_at)} is before season ${lastClose.season} closed (at ${lastClose.at}, seq ${lastClose.seq})`);
+      if (reused) faults.push(`seed_commitment ${show(p.seed_commitment)} was already used by season ${reused.season} (seq ${reused.seq}): a seed is never reused`);
+      if (lastClose && (p.starts_at as number) < lastClose.at) faults.push(`starts_at ${show(p.starts_at)} is before season ${lastClose.season} closed (at ${lastClose.at}, seq ${lastClose.seq})`);
       if (faults.length > 0) {
         for (const f of faults) bad("season_sequence", f, e.seq);
         return;
@@ -538,6 +563,7 @@ function verifyLedgerUnguarded(entries: unknown[], opts: VerifyOptions): Report 
     if (physics.pass?.required) notePayment(physics.season, e.seq);
     season = {
       physics,
+      openSeq: e.seq,
       startsAt: p.starts_at as number,
       commitment: p.seed_commitment as string,
       lastStep: 0,
@@ -954,7 +980,7 @@ function verifyLedgerUnguarded(entries: unknown[], opts: VerifyOptions): Report 
     const j = joined.get(p.agent);
     let reason: string | null = null;
     if (!j) reason = `${p.agent} had not joined the world`;
-    else if (!onMap(p.q, p.r) || !onMap(rs.q, rs.r)) reason = `(${String(p.q)}, ${String(p.r)}) or the respawn (${String(rs.q)}, ${String(rs.r)}) is outside the ${W} x ${H} map`;
+    else if (!onMap(p.q, p.r) || !onMap(rs.q, rs.r)) reason = `(${show(p.q)}, ${show(p.r)}) or the respawn (${show(rs.q)}, ${show(rs.r)}) is outside the ${W} x ${H} map`;
     else {
       // The levels the water had at the flood instants so far: a tide step's base level, plus the surge where the instant lies in its window.
       const w = surgeWindow(st.physics, st.startsAt);
@@ -966,10 +992,15 @@ function verifyLedgerUnguarded(entries: unknown[], opts: VerifyOptions): Report 
       });
       if (!fits) reason = `at_level ${p.at_level} is not the level of any tide step or surge start up to ${e.at}`;
       else {
+        // Spec 11.11 part 5: the first drowning's cargo is the kit less what the agent holds in the port store and in chests on
+        // hold, on the world the entries before this one leave (the world writes a drowning before any later entry that could change that).
         const kit = j.drowned === 0 && j.origin !== undefined ? st.physics.content?.envoys.islands.find((i) => i.name === j.origin)?.kit ?? {} : {};
         const want: Record<string, number> = {};
-        for (const res of RESOURCES) if ((kit[res] ?? 0) >= 1) want[res] = kit[res] as number;
-        if (canonicalize(c as never) !== canonicalize(want as never)) reason = `the cargo of ${p.agent}'s ${j.drowned === 0 ? "first drowning is its home island's kit" : "drowning number " + String(j.drowned + 1) + " is nothing"}, ${canonicalize(want as never)}, not ${canonicalize(c as never)}`;
+        for (const res of RESOURCES) {
+          const held = j.drowned === 0 ? port.balance(p.agent as string, res) + gov.towns.sites().reduce((n, site) => n + (site.chest.get(p.agent as string)?.[res] ?? 0), 0) : 0;
+          if ((kit[res] ?? 0) - held >= 1) want[res] = (kit[res] ?? 0) - held;
+        }
+        if (canonicalize(c as never) !== canonicalize(want as never)) reason = `the cargo of ${p.agent}'s ${j.drowned === 0 ? "first drowning is its home island's kit less what it holds in the port and in chests" : "drowning number " + String(j.drowned + 1) + " is nothing"}, ${canonicalize(want as never)}, not ${canonicalize(c as never)}`;
       }
     }
     if (reason !== null) {
@@ -1034,7 +1065,7 @@ function verifyLedgerUnguarded(entries: unknown[], opts: VerifyOptions): Report 
     const rec = isInt(change.envoy) ? port.envoy(change.envoy) : undefined;
     if (season === null || season.closed) reason = "a world motion_filed needs an open season";
     else if (!gov.physicsAt(0)?.governance) reason = "this season has no governance, so there is no trade ballot";
-    else if (!rec) reason = `the trade ballot names envoy ${String(change.envoy)}, which has not arrived`;
+    else if (!rec) reason = `the trade ballot names envoy ${show(change.envoy)}, which has not arrived`;
     else if (rec.motion !== null) reason = `envoy ${rec.id} already has its ballot (motion ${rec.motion})`;
     else if (canonicalize(e.payload) !== canonicalize(tradeMotionPayload(rec.id, rec.terms))) reason = `the trade ballot for envoy ${rec.id} must be exactly the world's text for its terms`;
     if (reason !== null) {
@@ -1069,7 +1100,7 @@ function verifyLedgerUnguarded(entries: unknown[], opts: VerifyOptions): Report 
     const island = env.islands.find((i) => i.name === terms.island);
     const n = port.arrivals;
     let reason: string | null = null;
-    if (p.envoy !== e.seq) reason = `envoy id ${String(p.envoy)} is not the entry's own seq ${e.seq}`;
+    if (p.envoy !== e.seq) reason = `envoy id ${show(p.envoy)} is not the entry's own seq ${e.seq}`;
     else if (!island) reason = `island ${terms.island} is not one of the season's islands`;
     else if (n >= env.per_week * season.physics.tide.steps) reason = `arrival ${n + 1} exceeds the ${env.per_week * season.physics.tide.steps} the season schedules`;
     else if (e.at < season.startsAt) reason = `at ${e.at} is before the season starts (${season.startsAt})`;
@@ -1126,7 +1157,7 @@ function verifyLedgerUnguarded(entries: unknown[], opts: VerifyOptions): Report 
       return;
     }
     const want = envoyResult(m.closed.outcome === "passed", port.total(rec.terms.wants.resource), rec.terms.wants.amount);
-    if (p.result !== want) bad("envoy_departed", `result ${String(p.result)} differs from the ${want} that the ballot (${m.closed.outcome}) and the store (${port.total(rec.terms.wants.resource)} ${rec.terms.wants.resource} for ${rec.terms.wants.amount}) give`, e.seq);
+    if (p.result !== want) bad("envoy_departed", `result ${show(p.result)} differs from the ${want} that the ballot (${m.closed.outcome}) and the store (${port.total(rec.terms.wants.resource)} ${rec.terms.wants.resource} for ${rec.terms.wants.amount}) give`, e.seq);
     else ok("envoy_departed");
     // Later checks follow the recomputed result, so a lie is reported once.
     const s = port.settlementFor(rec.id);
@@ -1138,7 +1169,9 @@ function verifyLedgerUnguarded(entries: unknown[], opts: VerifyOptions): Report 
       const h = holdings.get(agent);
       if (h) h.received += amount;
     }
-    season.actions.push({ seq: e.seq, at: e.at, actor: "world", kind: "envoy_departed", dir: "here", pay, physics: season.physics, house: false });
+    const take: NonNullable<WorldAction["take"]> = [];
+    for (const [agent, amount] of settlement.take) take.push({ agent, resource: rec.terms.wants.resource, amount });
+    season.actions.push({ seq: e.seq, at: e.at, actor: "world", kind: "envoy_departed", dir: "here", pay, take, physics: season.physics, house: false });
   }
 
   // Spec 11.3: contribute and withdraw, 0 AP. Seed free: shape, joined, the pass gate, the total ceiling for a contribution,
@@ -1260,7 +1293,7 @@ function verifyLedgerUnguarded(entries: unknown[], opts: VerifyOptions): Report 
       const site = book.site(p.town);
       if (!site) reason = `town ${p.town} is not a site on hold`;
       else if (!book.covers(p.town, cfg)) reason = `the chest holds ${JSON.stringify(resourceTotals(site.chest))} and the hall costs ${JSON.stringify(cfg.hall_cost)}`;
-      else if (p.name !== site.name || p.q !== site.q || p.r !== site.r) reason = `the payload names ${JSON.stringify(p.name)} at (${String(p.q)}, ${String(p.r)}) but the site is ${JSON.stringify(site.name)} at (${site.q}, ${site.r})`;
+      else if (p.name !== site.name || p.q !== site.q || p.r !== site.r) reason = `the payload names ${JSON.stringify(p.name)} at (${show(p.q)}, ${show(p.r)}) but the site is ${JSON.stringify(site.name)} at (${site.q}, ${site.r})`;
       else if (canonicalize(p.founders as never) !== canonicalize([...site.chest.keys()].sort() as never)) reason = `founders ${canonicalize(p.founders as never)} are not the contributors ${canonicalize([...site.chest.keys()].sort() as never)}`;
     } else if (kind === "town_lapsed") {
       const site = book.site(p.town);
@@ -1308,7 +1341,7 @@ function verifyLedgerUnguarded(entries: unknown[], opts: VerifyOptions): Report 
     const ends = gov.closesAt(m);
     const due = ends !== null && ends <= e.at;
     // Due motions close in due order; anything else is an early close, which only a season close allows (checked above and at the next entry).
-    const want = due ? gov.dueCloses(e.at)[0] : gov.closeAllOpen(e.at)[0];
+    const want = due ? gov.nextDueClose(e.at) : gov.nextCloseAllOpen(e.at);
     if (!want || want.motion !== m.id) {
       const why = want ? `motion ${want.motion} must close first` : "nothing is due";
       bad("motion_closed", `motion ${m.id} cannot close at ${e.at}: ${why}`, e.seq);
@@ -1532,7 +1565,7 @@ function verifyLedgerUnguarded(entries: unknown[], opts: VerifyOptions): Report 
 
     // Spec 3: the signature covers the route, and the route fixes the entry kind, so an entry relabelled after signing
     // (the operator turning a signed ping into a join) is caught here even though its signature still verifies.
-    const route = AGENT_ROUTES[e.kind];
+    const route = Object.hasOwn(AGENT_ROUTES, e.kind) ? AGENT_ROUTES[e.kind] : undefined;
     if (route !== undefined) {
       if (a.method !== "POST" || a.path !== route) bad("agent_route", `${e.kind} must be signed for POST ${route}, but the entry carries ${a.method} ${a.path}`, e.seq);
       else ok("agent_route");
@@ -1569,6 +1602,12 @@ function verifyLedgerUnguarded(entries: unknown[], opts: VerifyOptions): Report 
 
   for (const p of pendingEarly) cannot("motion_closed", `seq:${p.seq}`, earlyCloseDetail(p.id), p.seq);
   const open = season as SeasonState | null;
+  // Spec 7.3: the reveal is overdue once the ledger itself shows time past the scheduled end plus the grace period.
+  if (open && !open.closed) {
+    const scheduledEnd = open.startsAt + open.physics.tide.steps * open.physics.tide.step_ms;
+    const late = entries.find((x) => isObj(x) && isInt(x.seq) && x.seq > open.openSeq && isInt(x.at) && x.at > scheduledEnd + SEED_GRACE_MS) as LedgerEntry | undefined;
+    if (late) bad("seed_reveal", `the season was scheduled to end at ${scheduledEnd} and its seed is still not revealed at ${late.at} (seq ${late.seq}), more than ${SEED_GRACE_MS / 86_400_000} days later: spec 7.3 requires season_closed within that time`, late.seq);
+  }
   if (open) for (const h of open.heights) cannot("surge_height", `seq:${h.seq}`, SEED_NOT_REVEALED, h.seq);
   if (open) for (const c of open.envoyClaims) cannot("envoy_terms", `seq:${c.seq}`, SEED_NOT_REVEALED, c.seq);
   if (open && !open.closed) {
@@ -1623,7 +1662,7 @@ function verifyLedgerUnguarded(entries: unknown[], opts: VerifyOptions): Report 
         continue;
       }
       if (!nextOk) {
-        if (derived.status === "final") bad("season_result", `season_closed at seq ${c.seq} is not followed by its season_result: the next entry is ${isObj(next) ? String(next.kind) : "unreadable"}`, c.seq);
+        if (derived.status === "final") bad("season_result", `season_closed at seq ${c.seq} is not followed by its season_result: the next entry is ${isObj(next) ? show(next.kind) : "unreadable"}`, c.seq);
         else cannot("season_result", `season:${c.season}`, `no season_result follows the close of season ${c.season}, and none can be computed: ${derived.reason}`, c.seq);
         continue;
       }
@@ -1716,7 +1755,8 @@ function verifyLedgerUnguarded(entries: unknown[], opts: VerifyOptions): Report 
     }
     const first = problems[0];
     if (first) checks.push({ id: "anchor", verdict: "mismatch", detail: first.detail, ...(first.seq === undefined ? {} : { seq: first.seq }) });
-    else if (agreed > 0) checks.push({ id: "anchor", verdict: "verified", detail: `${agreed} checked` });
+    else if (signed.some((c) => c.seq === maxSeq && bySeq.get(maxSeq) === c.entry_hash)) checks.push({ id: "anchor", verdict: "verified", detail: `${agreed} checked` });
+    else if (agreed > 0) checks.push({ id: "anchor", verdict: "could_not_check", detail: anchorHeadNotAnchored(pin !== undefined, maxSeq, Math.max(0, ...signed.map((c) => c.seq))) });
     else checks.push({ id: "anchor", verdict: "could_not_check", detail: ANCHOR_MISSING });
   }
 

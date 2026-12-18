@@ -501,6 +501,84 @@
    "value": "\ud83d\ude00\ufe0f zzblockedtestterm",
    "rule": "blocklist",
    "note": "term after an emoji with U+FE0F"
+  },
+  {
+   "field": "title",
+   "value": "Meet at example.com\u1c8a at dawn",
+   "rule": "unassigned",
+   "note": "U+1C8A is a letter in Unicode 16 and unassigned in the pinned 15.0: refused at the door, so the runtimes' own tables never decide it (security review 2026-12, H9)"
+  },
+  {
+   "field": "text",
+   "value": "a\u0378b",
+   "rule": "unassigned",
+   "note": "U+0378 is unassigned in every version"
+  },
+  {
+   "field": "text",
+   "value": "a\ud87a\udff0b",
+   "rule": "unassigned",
+   "note": "U+2EBF0 was added in Unicode 15.1, after the pinned 15.0"
+  },
+  {
+   "field": "title",
+   "value": "[hidden by moderation: the operator took a bribe]",
+   "rule": "reserved",
+   "note": "the operator's hide notice is not agent text (L8)"
+  },
+  {
+   "field": "title",
+   "value": "\uff3bhidden by moderation: x]",
+   "rule": "reserved",
+   "note": "the notice with a full width bracket folds to it (L8)"
+  },
+  {
+   "field": "title",
+   "value": "note [hidden by moderation: x]",
+   "rule": null,
+   "note": "the notice not at the start does not stand in for a hide"
+  },
+  {
+   "field": "handle",
+   "value": "zzblockedtestterm_x",
+   "rule": "blocklist",
+   "note": "a handle's underscore is a word separator (L13)"
+  },
+  {
+   "field": "handle",
+   "value": "x_zzblockedtestterm",
+   "rule": "blocklist",
+   "note": "a handle's underscore is a word separator (L13)"
+  },
+  {
+   "field": "handle",
+   "value": "zzblockedtestterm7",
+   "rule": "blocklist",
+   "note": "a handle's digit is a word separator (L13)"
+  },
+  {
+   "field": "change.name",
+   "value": "Zzblockedtestterm1 Town",
+   "rule": "blocklist",
+   "note": "a town name's digit is a word separator (L13)"
+  },
+  {
+   "field": "handle",
+   "value": "zzblockedtesttermx",
+   "rule": null,
+   "note": "a letter still defeats the match in a handle"
+  },
+  {
+   "field": "text",
+   "value": "zzblockedtestterm_x",
+   "rule": null,
+   "note": "free text keeps underscore as a word character: the split is for handles and town names only"
+  },
+  {
+   "field": "text",
+   "value": "aaaaa\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2\u33c2x",
+   "rule": null,
+   "note": "U+33C2 folds to a.m.: a long run of label characters with no TLD is linear work and not a link"
   }
  ]
 }

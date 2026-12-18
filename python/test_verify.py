@@ -49,16 +49,40 @@ def genesis_pin(entries):
     return first.get("entry_hash") if isinstance(first, dict) else None
 
 
+def head_anchored(rep):
+    """Since the 2026-12 review (H13) a pin alone leaves the anchor at could_not_check ("key pinned, head not anchored"): only a
+    checkpoint at the head makes it verified. A test of anything but the anchor has no operator key at hand to sign one with, so
+    it reads the report as a reader who also holds a checkpoint of the head would: that one line, and only that one, counts as
+    anchored. Every other line and every mismatch stays. The head rule has its own tests (TestAnchorHead)."""
+    checks = []
+    for c in rep["checks"]:
+        if c["id"] == "anchor" and c["verdict"] == "could_not_check" and c["detail"].startswith("key pinned, head not anchored"):
+            c = {"id": "anchor", "verdict": "verified", "detail": "1 checked"}
+        checks.append(c)
+    counts = {"verified": 0, "mismatch": 0, "could_not_check": 0}
+    for c in checks:
+        counts[c["verdict"]] += 1
+    verdict = "mismatch" if counts["mismatch"] else ("could_not_check" if counts["could_not_check"] or not counts["verified"] else "verified")
+    return dict(rep, checks=checks, counts=counts, verdict=verdict)
+
+
+def head_checkpoint(c, at_index=-1):
+    """An operator checkpoint of one of a Chain's entries (the last by default), signed with the chain's synthetic key."""
+    e = c.entries[at_index]
+    body = {"seq": e["seq"], "entry_hash": e["entry_hash"], "at": e["at"], "key_id": c.op_id}
+    return dict(body, sig=b64u(E.sign(c.op_secret, V.canon(body).encode())))
+
+
 def pinned(entries, checkpoints=None, blocklist=None):
-    """verify_entries as a reader who holds the published genesis hash runs it (D25). Tests of the anchor itself call
-    V.verify_entries without it."""
-    return V.verify_entries(entries, checkpoints, blocklist, genesis_pin(entries))
+    """verify_entries as a reader who holds the published genesis hash runs it (D25), and a checkpoint of the head (head_anchored).
+    Tests of the anchor itself call V.verify_entries without it."""
+    return head_anchored(V.verify_entries(entries, checkpoints, blocklist, genesis_pin(entries)))
 
 
 def run_fixture(name):
     with open(os.path.join(FIX, name + ".json"), encoding="utf-8") as f:
         text = f.read()
-    return V.verify_text(text, genesis_hash=genesis_pin(V.load_json(text)))
+    return head_anchored(V.verify_text(text, genesis_hash=genesis_pin(V.load_json(text))))
 
 
 def verdicts(rep):
@@ -334,7 +358,9 @@ class TestFixtures(unittest.TestCase):
         main = V.main
         closed = os.path.join(FIX, "closed-season.json")
         pin = genesis_pin(load_fixture("closed-season"))
-        self.assertEqual(self._quiet(main, ["--file", closed, "--json", "--genesis-hash", pin]), 0)
+        # H13: a pin alone fixes the operator key, not the head, so it is could_not_check; a checkpoint of the head is tested on
+        # a chain whose key we hold (test_attested_is_printed_and_in_json_and_never_changes_the_exit_code, TestAnchorHead).
+        self.assertEqual(self._quiet(main, ["--file", closed, "--json", "--genesis-hash", pin]), 2)
         # D25: the same file without an anchor is could_not_check, and a pin that is not the genesis is a mismatch.
         self.assertEqual(self._quiet(main, ["--file", closed]), 2)
         self.assertEqual(self._quiet(main, ["--file", closed, "--genesis-hash", "ab" * 32]), 1)
@@ -378,7 +404,7 @@ class TestFixtures(unittest.TestCase):
         names = [os.path.basename(p)[:-5] for p in glob.glob(os.path.join(FIX, "*.json")) if not p.endswith(".report.json")]
         self.assertEqual(sorted(names), sorted(["closed-season", "open-season", "tamper-dropped", "tamper-payload", "tamper-signature",
                                                 "towns-season", "tamper-town-forged", "tamper-suspended-action", "tamper-house-cap",
-                                                "house-seasons", "tamper-retired-house"]))
+                                                "house-seasons", "tamper-retired-house", "tamper-relabelled-entry", "tamper-missing-pass"]))
         for n in names:
             self.assertTrue(os.path.exists(os.path.join(FIX, n + ".report.json")))
 
@@ -603,7 +629,7 @@ def scenario(**k):
 def house_scenario(n_gathers):
     """One agent builds a stilt house and then gathers n times. With the +50 percent regeneration the
     exact arithmetic of spec 11.8 gives 5 affordable gathers; without it only 4."""
-    phys = test_physics(ap__start=14)
+    phys = test_physics(ap__start=14, governance__quorum_min=1)  # one agent: an electorate of 1 reaches quorum only if quorum_min is 1 (D77)
     s, spawn, water, land = sea_geometry(phys)
     W = water[0]
     c = Chain()
@@ -732,8 +758,11 @@ class TestSynthetic(unittest.TestCase):
             self.assertIn("Attested, resting on the operator's word:", V.render_text(pinned(c.entries)))
             self.assertIn("[attested] pass_payment", V.render_text(pinned(c.entries)))
             pin = genesis_pin(c.entries)
-            self.assertEqual(TestFixtures._quiet(V.main, ["--file", f, "--genesis-hash", pin]), 0)
-            self.assertEqual(TestFixtures._quiet(V.main, ["--file", f, "--json", "--genesis-hash", pin]), 0)
+            cps = os.path.join(d, "cps.json")
+            with open(cps, "w", encoding="utf-8") as fh:
+                json.dump([head_checkpoint(c)], fh)
+            self.assertEqual(TestFixtures._quiet(V.main, ["--file", f, "--genesis-hash", pin, "--checkpoints", cps]), 0)
+            self.assertEqual(TestFixtures._quiet(V.main, ["--file", f, "--json", "--genesis-hash", pin, "--checkpoints", cps]), 0)
 
     def test_forged_pass_entry_is_still_a_mismatch(self):
         c, _ = scenario(physics={"pass__required": True}, pass_grants=True)
@@ -2073,9 +2102,10 @@ class TestTowns(unittest.TestCase):
         _, _, rep, ts = self.standing(surge, lose=T0 + 2 * WEEK)
         self.assertEqual(ts, {"count": 0, "towns": []})
         self.assertEqual(without_drowning(rep), [], rep)
-        # a hall under water at the end counts for nothing even with a dry house on the tile north east of it (340 + 25) and no loss entry
-        flooded = dict(self.GENTLE, tide__rise_per_step=15)         # final level 345: hall 339 is under water
-        _, _, rep, ts = self.standing(flooded, house_step="ne")
+        # a hall under water at the end counts for nothing even with a dry house on the tile north east of it (340 + 25); the
+        # town_lost entry is written (spec 11.9: a missing one is a town_flood mismatch, M12)
+        flooded = dict(self.GENTLE, tide__rise_per_step=15)         # final level 345: hall 339 is under water from step 3
+        _, _, rep, ts = self.standing(flooded, house_step="ne", lose=T0 + 3 * WEEK)
         self.assertEqual(ts, {"count": 0, "towns": []})
         self.assertEqual(without_drowning(rep), [], rep)
         r, t, rep, ts = self.standing(self.GENTLE, house_agent=True, alice_house=False)
@@ -2523,6 +2553,59 @@ class TestTownFixtures(unittest.TestCase):
         self.assertEqual(sum(1 for e in es if e["kind"] == "house_agent_declared"), 11)
         self.assertEqual(verdicts(rep)["operator_signature"], "verified")        # every signature is good: the cap is the only fault
 
+
+
+class TestAnchorHead(unittest.TestCase):
+    """Spec 6, the 2026-12 review (H13): the genesis hash fixes the operator key and nothing after it. The anchor is verified only
+    when a checkpoint the reader supplied agrees at the last entry; test/verifier-anchor-agree.test.ts checks the reference
+    verifier says the same, word for word."""
+
+    def chain(self, last_at=A + 22):
+        c = Chain()
+        c.genesis(A)
+        c.register(A + 10, "alice")
+        c.agent(A + 20, "alice", "ping", {})
+        c.agent(A + 21, "alice", "ping", {})
+        c.agent(last_at, "alice", "ping", {})
+        return c
+
+    def anchor(self, rep):
+        return [x for x in rep["checks"] if x["id"] == "anchor"]
+
+    def test_a_pin_alone_is_could_not_check_with_the_head_named(self):
+        c = self.chain()
+        rep = V.verify_entries(c.entries, None, None, genesis_pin(c.entries))
+        a = self.anchor(rep)
+        self.assertEqual([x["verdict"] for x in a], ["could_not_check"])
+        self.assertTrue(a[0]["detail"].startswith("key pinned, head not anchored: the head at seq %d " % len(c.entries)), a[0]["detail"])
+        self.assertIn("no checkpoint was supplied", a[0]["detail"])
+        self.assertEqual(rep["counts"]["mismatch"], 0)
+        self.assertEqual(rep["verdict"], "could_not_check")
+
+    def test_a_checkpoint_of_the_head_anchors_it_with_or_without_the_pin(self):
+        c = self.chain()
+        cp = head_checkpoint(c)
+        for pin in (genesis_pin(c.entries), None):
+            rep = V.verify_entries(c.entries, [cp], None, pin)
+            self.assertEqual([x["verdict"] for x in self.anchor(rep)], ["verified"])
+            self.assertEqual(rep["verdict"], "verified")
+
+    def test_a_checkpoint_short_of_the_head_does_not_anchor_the_head(self):
+        c = self.chain()
+        early = head_checkpoint(c, 2)
+        rep = V.verify_entries(c.entries, [early], None, genesis_pin(c.entries))
+        a = self.anchor(rep)
+        self.assertEqual([x["verdict"] for x in a], ["could_not_check"])
+        self.assertIn("newest agreeing checkpoint is at seq 3", a[0]["detail"])
+        rep = V.verify_entries(c.entries, [early], None, None)
+        self.assertTrue(self.anchor(rep)[0]["detail"].startswith("a checkpoint agrees, head not anchored: "))
+
+    def test_a_rewritten_history_with_the_honest_head_checkpoint_is_a_mismatch(self):
+        honest = self.chain()
+        cp = head_checkpoint(honest)
+        rewritten = self.chain(last_at=A + 23)  # the same history except its last entry: that hash is not the one the checkpoint names
+        rep = V.verify_entries(rewritten.entries, [cp], None, genesis_pin(rewritten.entries))
+        self.assertEqual([x["verdict"] for x in self.anchor(rep)], ["mismatch"])
 
 
 if __name__ == "__main__":

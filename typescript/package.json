@@ -1,6 +1,6 @@
 {
   "name": "charterfall-verify",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "The reference verifier for Charterfall ledgers. No dependencies.",
   "license": "MIT",
   "type": "module",

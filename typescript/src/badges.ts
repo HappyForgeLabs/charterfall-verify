@@ -329,7 +329,7 @@ export function badgeReplay(): BadgeReplay {
       } else feed = false;
     } else if (op && (e.kind === "pass_granted" || e.kind === "pass_revoked")) {
       passes.apply(e);
-      feed = false;
+      // Fed to governance below as well: a revoked pass takes the agent out of later electorates (spec 8.2, H6).
     } else if (op && e.kind === "house_agent_declared") {
       // fed to governance below
     } else if (world && e.kind === "surge_ended") {
@@ -349,12 +349,12 @@ export function badgeReplay(): BadgeReplay {
       const m = isInt(p["motion"]) ? gov.motion(p["motion"]) : undefined;
       const ends = m ? gov.closesAt(m) : null;
       const due = m !== undefined && ends !== null && ends <= e.at;
-      const want = m && !m.closed ? (due ? gov.dueCloses(e.at)[0] : gov.closeAllOpen(e.at)[0]) : undefined;
+      const want = m && !m.closed ? (due ? gov.nextDueClose(e.at) : gov.nextCloseAllOpen(e.at)) : undefined;
       if (want && m && want.motion === m.id) {
         gov.apply({ ...e, payload: want });
         // A passed found_town puts its site on hold from this close (spec 11.9).
         if (seg && want.effect === "applied" && m.change.type === "found_town") {
-          seg.actions.push({ seq: e.seq, at: e.at, actor: "world", kind: "town_hold", dir: "here", town: { id: m.id, name: m.change.name, q: m.change.q, r: m.change.r }, physics: seg.physics, house: false });
+          seg.actions.push({ seq: e.seq, at: e.at, actor: "world", kind: "town_hold", dir: "here", town: { id: m.id, name: m.change.name, q: m.change.q, r: m.change.r }, physics: gov.physicsAt(e.at) ?? seg.physics, house: false });
         }
       } else problems.push(`motion_closed at seq ${e.seq} was ignored: it does not match a due close`);
       feed = false;
@@ -365,7 +365,7 @@ export function badgeReplay(): BadgeReplay {
       const t = isInt(id) ? gov.towns.town(id) : undefined;
       const site = isInt(id) ? gov.towns.site(id) : undefined;
       const fine = !!seg && !!cfg && isInt(id) && (e.kind === "town_founded" ? gov.towns.covers(id, cfg) : e.kind === "town_lapsed" ? !!site && e.at >= site.until : !!t && t.lostAt === null);
-      if (fine && seg) seg.actions.push({ seq: e.seq, at: e.at, actor: "world", kind: e.kind, dir: "here", town: { id: id as number }, physics: seg.physics, house: false });
+      if (fine && seg) seg.actions.push({ seq: e.seq, at: e.at, actor: "world", kind: e.kind, dir: "here", town: { id: id as number }, physics: gov.physicsAt(e.at) ?? seg.physics, house: false });
       else problems.push(`${e.kind} at seq ${e.seq} was ignored: it does not match a hall, hold or standing town`);
     } else if (world && e.kind === "envoy_departed") {
       const rec = isInt(p["envoy"]) ? port.envoy(p["envoy"]) : undefined;
@@ -376,7 +376,9 @@ export function badgeReplay(): BadgeReplay {
         if (s) {
           const pay: NonNullable<WorldAction["pay"]> = [];
           for (const [a, n] of s.pay) pay.push({ agent: a, resource: rec.terms.offers.resource, amount: n });
-          seg.actions.push({ seq: e.seq, at: e.at, actor: "world", kind: "envoy_departed", dir: "here", pay, physics: seg.physics, house: false });
+          const take: NonNullable<WorldAction["take"]> = [];
+          for (const [a, n] of s.take) take.push({ agent: a, resource: rec.terms.wants.resource, amount: n });
+          seg.actions.push({ seq: e.seq, at: e.at, actor: "world", kind: "envoy_departed", dir: "here", pay, take, physics: seg.physics, house: false });
           for (const who of new Set([...s.take.keys(), ...s.pay.keys()])) {
             const acc = registered.get(who);
             if (acc) markDistinct(acc, acc.envoyTrades, acc.envoySet, { seg: segIndex(), seq: e.seq, v: rec.id });

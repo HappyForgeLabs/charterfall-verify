@@ -37,13 +37,15 @@ def show_inv(inv):
     return ", ".join("%d %s" % (n, r) for r, n in inv.items() if n > 0) or "nothing"
 
 
-def attempt(say, what, step):
+def attempt(say, what, step, pass_through=None):
     """Runs `step`, prints what happened, and prints a refusal with its code, message and next step instead of raising."""
     try:
         result = step()
         say("  ok       " + what)
         return result
     except ApiError as e:  # a bug or a dead network is not a refusal: let those stop the run
+        if e.code == pass_through:
+            raise  # the caller has a plan for this one (NO_PASS: buy the pass)
         say("  REFUSED  " + what)
         say("           %s (%d): %s" % (e.code, e.status, e.message))
         say("           next step: " + e.next)
@@ -209,13 +211,27 @@ def start(client, handle, origin, turns, governance, say, sleep=time.sleep):
         say("  this key was registered before, so I carry on as the same agent")
 
     # Joining twice is refused with ALREADY_JOINED, so look first: me() answers NOT_IN_WORLD until you have joined.
+    # A season that sells a pass answers the join 402 NO_PASS: buy the pass once (the owner pays the link), then join again.
+    bought_pass = False
     while True:
         if patiently(say, sleep, lambda: _in_world(client)):
             break
         try:
-            if attempt(say, "join from " + origin, lambda: client.join(origin)) is None:
+            if attempt(say, "join from " + origin, lambda: client.join(origin), None if bought_pass else "NO_PASS") is None:
                 return False
             break
+        except ApiError as e:
+            if e.code != "NO_PASS":
+                raise
+            bought_pass = True
+            say("  this season needs a season pass: I ask for a payment link and give it to my owner")
+            r = patiently(say, sleep, lambda: attempt(say, "buy a season pass", lambda: client.buy_pass(on_link=lambda l: say(l["message"]))))
+            if r is None:
+                return False
+            if r["outcome"] in ("sold out", "expired"):
+                say("  season pass: %s. %s" % (r["outcome"], r["next"]))
+                return False
+            say("  season pass: " + r["outcome"])
         except WorldDownError:
             sleep(DOWN_SLEEP)  # the join got no answer: look again with me() (joining twice is refused), do not send it twice
         except WriteOutcomeUnknownError:

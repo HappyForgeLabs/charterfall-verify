@@ -103,6 +103,15 @@ export function sameResult(claimed: unknown, derived: SeasonResultPayload): bool
  * `season_closed`: the entry must be the next one.
  */
 export async function appendSeasonResult(ledger: Ledger, op: OperatorIdentity): Promise<LedgerEntry | null> {
+  const payload = seasonResultPayload(ledger);
+  return payload ? ledger.appendOperator("season_result", payload, op) : null;
+}
+
+/**
+ * The payload appendSeasonResult would write, or null: the ledger does not end at a close, or the result cannot be computed.
+ * Synchronous and read only, so it can run inside the append queue (Ledger.appendRun) right after the close it answers.
+ */
+export function seasonResultPayload(ledger: Ledger): Json | null {
   const all: LedgerEntry[] = [];
   for (let after = 0; ; ) {
     const page = ledger.read(after, MAX_READ_LIMIT).entries;
@@ -119,5 +128,5 @@ export async function appendSeasonResult(ledger: Ledger, op: OperatorIdentity): 
   }
   if (at < 0 || at !== all.length - 1) return null;
   const d = deriveSeasonResult(all, at);
-  return d.status === "final" ? ledger.appendOperator("season_result", d.payload as unknown as Json, op) : null;
+  return d.status === "final" ? (d.payload as unknown as Json) : null;
 }

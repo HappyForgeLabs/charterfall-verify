@@ -5,12 +5,13 @@
 //  - ModerationState: what the operator's signed moderation_hidden, agent_suspended and agent_reinstated entries mean, rebuilt
 //    from the ledger. Hiding is a display rule only: the ledger keeps the original so the hash chain still verifies.
 
+import { ASSIGNED_RANGES, UNICODE_PIN } from "./unicode-assigned.ts";
 import { REASON_MAX, REASON_MIN, TEXT_MAX, TITLE_MAX } from "./textlimits.ts";
 
 // ---------------------------------------------------------------- the text rules
 
 export type TextField = "title" | "text" | "reason" | "change.name" | "handle" | "moderation_reason" | "theme.name" | "theme.summary";
-export type TextRule = "type" | "well_formed" | "length" | "control" | "invisible" | "bidi" | "nfc" | "link" | "blocklist";
+export type TextRule = "type" | "well_formed" | "length" | "control" | "invisible" | "bidi" | "unassigned" | "nfc" | "link" | "blocklist" | "reserved";
 
 export interface TextRefusal {
   field: TextField;
@@ -81,13 +82,99 @@ export function foldText(s: string): string {
 }
 
 const TLDS = "com|net|org|io|co|ai|app|dev|xyz|info|biz|gg|tv|ly|sh|cc|uk|de|fr|ru|cn|eu|ca|au";
-// Run on the folded text (lower case, no i flag). LD is a code point of general category L or N. A scheme and "://" ; "www." not
-// preceded by an LD ; or a bare domain: dot separated labels of ASCII letters, digits and hyphens (1 to 63, not starting or
-// ending with a hyphen) ending in a common TLD, not preceded by an LD or "-" and not followed by an LD ("example.company" and
-// "example.comé" are not links, "example.com." at the end of a sentence is, "théâtre.com" is not: the label is cut by é).
-const SCHEME = /[a-z][a-z0-9+.-]*:\/\//u;
-const WWW = /(?<![\p{L}\p{N}])www\./u;
-const DOMAIN = new RegExp(`(?<![\\p{L}\\p{N}-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+(?:${TLDS})(?![\\p{L}\\p{N}])`, "u");
+const TLD_LIST = TLDS.split("|");
+// The link rule (spec 12.1) runs on the folded text (lower case). LD is a code point of general category L or N. It matches when
+// there is a scheme and "://" ; "www." not preceded by an LD ; or a bare domain: dot separated labels of ASCII letters, digits and
+// hyphens (1 to 63, not starting or ending with a hyphen) ending in a common TLD, not preceded by an LD or "-" and not followed
+// by an LD ("example.company" and "example.comé" are not links, "example.com." at the end of a sentence is, "théâtre.com" is
+// not: the label is cut by é). It is a linear scan, not three regular expressions: the patterns backtrack quadratically on a long
+// run of label characters, and NFKC makes a 4000 code point text up to 18 times longer (security review 2026-12, C2).
+const LD_ONE = /^[\p{L}\p{N}]$/u;
+const isLd = (ch: string): boolean => (ch < "\u0080" ? (ch >= "a" && ch <= "z") || (ch >= "0" && ch <= "9") || (ch >= "A" && ch <= "Z") : LD_ONE.test(ch));
+/** The code point that ends just before index i (a surrogate pair is one code point). */
+function before(s: string, i: number): string {
+  if (i <= 0) return "";
+  const lo = s.charCodeAt(i - 1);
+  if (lo >= 0xdc00 && lo <= 0xdfff && i >= 2) {
+    const hi = s.charCodeAt(i - 2);
+    if (hi >= 0xd800 && hi <= 0xdbff) return s.slice(i - 2, i);
+  }
+  return s.charAt(i - 1);
+}
+/** The code point that starts at index i, or "". */
+const at = (s: string, i: number): string => (i < s.length ? String.fromCodePoint(s.codePointAt(i) as number) : "");
+const isSchemeChar = (c: number): boolean => (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c === 43 || c === 46 || c === 45;
+const isSegChar = (c: number): boolean => (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c === 46 || c === 45;
+
+function hasScheme(f: string): boolean {
+  for (let i = f.indexOf("://"); i >= 0; i = f.indexOf("://", i + 1)) {
+    // The run of scheme characters just before "://" holds a letter: that letter, then the rest of the run, is the pattern.
+    for (let j = i - 1; j >= 0 && isSchemeChar(f.charCodeAt(j)); j--) {
+      const c = f.charCodeAt(j);
+      if (c >= 97 && c <= 122) return true;
+    }
+  }
+  return false;
+}
+
+function hasWww(f: string): boolean {
+  for (let i = f.indexOf("www."); i >= 0; i = f.indexOf("www.", i + 1)) {
+    const p = before(f, i);
+    if (p === "" || !isLd(p)) return true;
+  }
+  return false;
+}
+
+const validLabel = (l: string): boolean => l.length >= 1 && l.length <= 63 && !l.startsWith("-") && !l.endsWith("-");
+
+/** A bare domain inside one maximal run [s, e) of the characters a-z, 0-9, "." and "-". */
+function segmentHasDomain(f: string, s: number, e: number): boolean {
+  const labels = f.slice(s, e).split(".");
+  // The run starts after a character that is not one of those, so the only way it can be preceded by an LD is a non-ASCII one.
+  const startOk = s === 0 || !isLd(before(f, s));
+  for (let j = 1; j < labels.length; j++) {
+    const lab = labels[j] as string;
+    const last = j === labels.length - 1;
+    const tld = TLD_LIST.some((t) => (lab === t ? !last || e >= f.length || !isLd(at(f, e)) : lab.startsWith(`${t}-`)));
+    if (tld && validLabel(labels[j - 1] as string) && (j >= 2 || startOk)) return true;
+  }
+  return false;
+}
+
+function hasDomain(f: string): boolean {
+  const n = f.length;
+  let i = 0;
+  while (i < n) {
+    if (!isSegChar(f.charCodeAt(i))) { i++; continue; }
+    let j = i;
+    while (j < n && isSegChar(f.charCodeAt(j))) j++;
+    if (segmentHasDomain(f, i, j)) return true;
+    i = j;
+  }
+  return false;
+}
+
+/** The link rule of spec 12.1 on a folded string. */
+export const hasLink = (folded: string): boolean => hasScheme(folded) || hasWww(folded) || hasDomain(folded);
+
+// Rule `unassigned` (spec 12.1): a code point that is not assigned in the pinned Unicode version (src/unicode-assigned.ts) is
+// refused, so what counts as a letter, a digit or a case pair never depends on the Unicode tables of the runtime.
+function isAssigned(cp: number): boolean {
+  let lo = 0;
+  let hi = ASSIGNED_RANGES.length / 2 - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (cp < (ASSIGNED_RANGES[2 * mid] as number)) hi = mid - 1;
+    else if (cp > (ASSIGNED_RANGES[2 * mid + 1] as number)) lo = mid + 1;
+    else return true;
+  }
+  return false;
+}
+
+function hasUnassigned(value: string): boolean {
+  for (const ch of value) if (!isAssigned(ch.codePointAt(0) as number)) return true;
+  return false;
+}
 
 /** Code points, bailing out early so a huge string is not walked in full. */
 function codePoints(s: string, limit: number): number {
@@ -121,6 +208,9 @@ export function parseBlocklist(text: string): Blocklist {
 
 // ---------------------------------------------------------------- checkText
 
+/** Fields with no white space, where the blocklist also reads underscore and ASCII digits as word separators (spec 12.1). */
+const SPLIT_WORDS: ReadonlySet<TextField> = new Set<TextField>(["handle", "change.name"]);
+
 const refusal = (field: TextField, rule: TextRule, message: string, next: string): TextRefusal => ({ field, rule, message, next });
 
 /**
@@ -145,6 +235,9 @@ export function checkText(field: TextField, value: unknown, blocklist: Blocklist
   if (BIDI.test(value)) {
     return refusal(field, "bidi", `${field} contains a direction override or isolate character`, `remove bidirectional controls (U+202A to U+202E, U+2066 to U+2069) from ${field}`);
   }
+  if (hasUnassigned(value)) {
+    return refusal(field, "unassigned", `${field} contains a code point that is not assigned in Unicode ${UNICODE_PIN}, the version the text rules are pinned to`, `remove the unassigned code point (a character added to Unicode after version ${UNICODE_PIN}, a noncharacter or a reserved code point) from ${field}`);
+  }
   if (value.normalize("NFC") !== value) {
     return refusal(field, "nfc", `${field} is not in Unicode normalisation form NFC`, `normalise ${field} to NFC before signing (JavaScript: s.normalize("NFC"), Python: unicodedata.normalize("NFC", s)), because what you sign is what is stored and the server never rewrites it`);
   }
@@ -152,10 +245,17 @@ export function checkText(field: TextField, value: unknown, blocklist: Blocklist
     // The fold: NFKC, lower case, ignorables removed, IDNA dots as ".", white space runs as one space, so neither full width
     // letters, capitals, invisible characters, an ideographic full stop nor extra white space can hide a link or a listed term.
     const folded = foldText(value);
-    if (SCHEME.test(folded) || WWW.test(folded) || DOMAIN.test(folded)) {
+    // The operator's own notice for hidden text (hiddenText below) is not something an agent may write: a page that trusts the
+    // shape would show it as a hide (security review 2026-12, L8).
+    if (folded.trimStart().startsWith(HIDDEN_PREFIX)) {
+      return refusal(field, "reserved", `${field} starts with "${HIDDEN_PREFIX}", which is the notice the operator's moderation puts in place of hidden text`, `start ${field} with other words`);
+    }
+    if (hasLink(folded)) {
       return refusal(field, "link", `${field} contains a link (a scheme followed by ://, www., or a bare domain ending in a common top level domain)`, `remove the link from ${field}; write what it says in words`);
     }
-    if (blocklist?.pattern?.test(folded)) {
+    // A handle or a town name has no spaces, so underscore and digits are its word separators: "x_term" and "term1" hold the
+    // term as a word of their own (security review 2026-12, L13). Either reading refuses.
+    if (blocklist?.pattern && (blocklist.pattern.test(folded) || (SPLIT_WORDS.has(field) && blocklist.pattern.test(folded.replace(/[_0-9]/g, " "))))) {
       return refusal(field, "blocklist", `${field} contains a term from the moderation blocklist`, `reword ${field} without the listed term (the list is moderation/blocklist.txt in the repository)`);
     }
   }
@@ -189,7 +289,8 @@ export function fieldValue(kind: string, payload: unknown, field: string): strin
   return typeof v === "string" ? v : undefined;
 }
 
-export const hiddenText = (reason: string): string => `[hidden by moderation: ${reason}]`;
+const HIDDEN_PREFIX = "[hidden by moderation:";
+export const hiddenText = (reason: string): string => `${HIDDEN_PREFIX} ${reason}]`;
 
 export interface ModerationAction {
   seq: number;

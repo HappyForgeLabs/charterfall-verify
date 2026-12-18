@@ -4,104 +4,104 @@
   {
    "id": "suspended_action",
    "verdict": "mismatch",
-   "detail": "agt_05e152c48658597796cc did moved after it was suspended at seq 5835",
-   "seq": 5836
+   "detail": "agt_aae1b60c669ecd2b8bce did moved after it was suspended at seq 5680",
+   "seq": 5681
   },
   {
    "id": "surge_height",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 4042
+   "seq": 3926
   },
   {
    "id": "envoy_terms",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 302
+   "seq": 303
   },
   {
    "id": "envoy_terms",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 752
+   "seq": 753
   },
   {
    "id": "envoy_terms",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 1627
+   "seq": 1563
   },
   {
    "id": "envoy_terms",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 1694
+   "seq": 1618
   },
   {
    "id": "envoy_terms",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 2182
+   "seq": 2113
   },
   {
    "id": "envoy_terms",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 2403
+   "seq": 2331
   },
   {
    "id": "envoy_terms",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 3114
+   "seq": 3035
   },
   {
    "id": "envoy_terms",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 3116
+   "seq": 3037
   },
   {
    "id": "envoy_terms",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 3355
+   "seq": 3262
   },
   {
    "id": "envoy_terms",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 3586
+   "seq": 3493
   },
   {
    "id": "envoy_terms",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 4268
+   "seq": 4153
   },
   {
    "id": "envoy_terms",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 4330
+   "seq": 4215
   },
   {
    "id": "envoy_terms",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 4878
+   "seq": 4704
   },
   {
    "id": "envoy_terms",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 5219
+   "seq": 5048
   },
   {
    "id": "envoy_terms",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 5603
+   "seq": 5446
   },
   {
    "id": "world_spawn",
@@ -155,85 +155,85 @@
    "id": "contribute_inventory",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 314
+   "seq": 319
   },
   {
    "id": "build_place",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 516
+   "seq": 517
   },
   {
    "id": "build_tile",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 516
+   "seq": 517
   },
   {
    "id": "build_inventory",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 516
+   "seq": 517
   },
   {
    "id": "build_ap",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 516
+   "seq": 517
   },
   {
    "id": "town_site",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 583
+   "seq": 584
   },
   {
    "id": "chest_radius",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 836
+   "seq": 841
   },
   {
    "id": "chest_inventory",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 836
+   "seq": 841
   },
   {
    "id": "chest_flooded",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 836
+   "seq": 841
   },
   {
    "id": "reinforce_resident",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 3974
+   "seq": 3165
   },
   {
    "id": "reinforce_lost",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 3974
+   "seq": 3165
   },
   {
    "id": "reinforce_inventory",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 3974
+   "seq": 3165
   },
   {
    "id": "reinforce_ap",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 3974
+   "seq": 3165
   },
   {
    "id": "town_flood",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 4048
+   "seq": 3931
   },
   {
    "id": "season_result",
@@ -242,33 +242,33 @@
   },
   {
    "id": "anchor",
-   "verdict": "verified",
-   "detail": "1 checked"
+   "verdict": "could_not_check",
+   "detail": "key pinned, head not anchored: the head at seq 5681 is not vouched for by anything outside the world (no checkpoint was supplied). The genesis hash fixes only the operator key and a checkpoint only the history up to its seq, so entries after that could have been rewritten. Next step: pass --checkpoints with an operator-signed checkpoint at seq 5681 (the mirror's HEAD.json checkpoint, with the ledger the mirror holds)"
   },
   {
    "id": "shape",
    "verdict": "verified",
-   "detail": "5836 checked"
+   "detail": "5681 checked"
   },
   {
    "id": "seq",
    "verdict": "verified",
-   "detail": "5836 checked"
+   "detail": "5681 checked"
   },
   {
    "id": "prev_hash",
    "verdict": "verified",
-   "detail": "5836 checked"
+   "detail": "5681 checked"
   },
   {
    "id": "entry_hash",
    "verdict": "verified",
-   "detail": "5836 checked"
+   "detail": "5681 checked"
   },
   {
    "id": "at_monotonic",
    "verdict": "verified",
-   "detail": "5836 checked"
+   "detail": "5681 checked"
   },
   {
    "id": "genesis",
@@ -303,27 +303,27 @@
   {
    "id": "agent_auth",
    "verdict": "verified",
-   "detail": "5715 checked"
+   "detail": "5564 checked"
   },
   {
    "id": "agent_route",
    "verdict": "verified",
-   "detail": "5715 checked"
+   "detail": "5564 checked"
   },
   {
    "id": "agent_signature",
    "verdict": "verified",
-   "detail": "5715 checked"
+   "detail": "5564 checked"
   },
   {
    "id": "agent_nonce",
    "verdict": "verified",
-   "detail": "5715 checked"
+   "detail": "5564 checked"
   },
   {
    "id": "clock_skew",
    "verdict": "verified",
-   "detail": "5715 checked"
+   "detail": "5564 checked"
   },
   {
    "id": "pass_granted",
@@ -333,12 +333,12 @@
   {
    "id": "actor_registered",
    "verdict": "verified",
-   "detail": "5689 checked"
+   "detail": "5538 checked"
   },
   {
    "id": "pass_required",
    "verdict": "verified",
-   "detail": "1080 checked"
+   "detail": "1190 checked"
   },
   {
    "id": "world_origin",
@@ -348,12 +348,12 @@
   {
    "id": "world_join",
    "verdict": "verified",
-   "detail": "911 checked"
+   "detail": "960 checked"
   },
   {
    "id": "agent_seq",
    "verdict": "verified",
-   "detail": "5689 checked"
+   "detail": "5538 checked"
   },
   {
    "id": "house_agent",
@@ -368,17 +368,17 @@
   {
    "id": "gather_adjacent",
    "verdict": "verified",
-   "detail": "756 checked"
+   "detail": "798 checked"
   },
   {
    "id": "ap_bound",
    "verdict": "verified",
-   "detail": "5232 checked"
+   "detail": "5072 checked"
   },
   {
    "id": "move_adjacent",
    "verdict": "verified",
-   "detail": "4451 checked"
+   "detail": "4251 checked"
   },
   {
    "id": "payload",
@@ -393,7 +393,7 @@
   {
    "id": "contribute_bound",
    "verdict": "verified",
-   "detail": "69 checked"
+   "detail": "82 checked"
   },
   {
    "id": "motion_closed",
@@ -408,37 +408,37 @@
   {
    "id": "build_adjacent",
    "verdict": "verified",
-   "detail": "24 checked"
+   "detail": "22 checked"
   },
   {
    "id": "build_offset",
    "verdict": "verified",
-   "detail": "24 checked"
+   "detail": "22 checked"
   },
   {
    "id": "build_content",
    "verdict": "verified",
-   "detail": "24 checked"
+   "detail": "22 checked"
   },
   {
    "id": "build_mechanic",
    "verdict": "verified",
-   "detail": "24 checked"
+   "detail": "22 checked"
   },
   {
    "id": "build_bound",
    "verdict": "verified",
-   "detail": "24 checked"
+   "detail": "22 checked"
   },
   {
    "id": "town_chest",
    "verdict": "verified",
-   "detail": "40 checked"
+   "detail": "36 checked"
   },
   {
    "id": "chest_bound",
    "verdict": "verified",
-   "detail": "40 checked"
+   "detail": "36 checked"
   },
   {
    "id": "moderation",
@@ -454,11 +454,6 @@
    "id": "town_founded",
    "verdict": "verified",
    "detail": "2 checked"
-  },
-  {
-   "id": "agent_drowned",
-   "verdict": "verified",
-   "detail": "8 checked"
   },
   {
    "id": "build_house",
@@ -481,6 +476,11 @@
    "detail": "1 checked"
   },
   {
+   "id": "agent_drowned",
+   "verdict": "verified",
+   "detail": "4 checked"
+  },
+  {
    "id": "town_lost",
    "verdict": "verified",
    "detail": "1 checked"
@@ -499,8 +499,8 @@
   }
  ],
  "counts": {
-  "verified": 50,
+  "verified": 49,
   "mismatch": 1,
-  "could_not_check": 39
+  "could_not_check": 40
  }
 }

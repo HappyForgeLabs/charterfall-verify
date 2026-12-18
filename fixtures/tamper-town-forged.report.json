@@ -4,20 +4,20 @@
   {
    "id": "town_founded",
    "verdict": "mismatch",
-   "detail": "the chest holds {\"stone\":0,\"timber\":6,\"salt\":0,\"fish\":0,\"kelp\":0} and the hall costs {\"stone\":30,\"timber\":30,\"salt\":10}",
-   "seq": 837
+   "detail": "the chest holds {\"stone\":21,\"timber\":0,\"salt\":0,\"fish\":0,\"kelp\":0} and the hall costs {\"stone\":30,\"timber\":30,\"salt\":10}",
+   "seq": 842
   },
   {
    "id": "envoy_terms",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 302
+   "seq": 303
   },
   {
    "id": "envoy_terms",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 752
+   "seq": 753
   },
   {
    "id": "world_spawn",
@@ -71,55 +71,55 @@
    "id": "contribute_inventory",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 314
+   "seq": 319
   },
   {
    "id": "build_place",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 516
+   "seq": 517
   },
   {
    "id": "build_tile",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 516
+   "seq": 517
   },
   {
    "id": "build_inventory",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 516
+   "seq": 517
   },
   {
    "id": "build_ap",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 516
+   "seq": 517
   },
   {
    "id": "town_site",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 583
+   "seq": 584
   },
   {
    "id": "chest_radius",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 836
+   "seq": 841
   },
   {
    "id": "chest_inventory",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 836
+   "seq": 841
   },
   {
    "id": "chest_flooded",
    "verdict": "could_not_check",
    "detail": "seed not yet revealed",
-   "seq": 836
+   "seq": 841
   },
   {
    "id": "season_result",
@@ -128,33 +128,33 @@
   },
   {
    "id": "anchor",
-   "verdict": "verified",
-   "detail": "1 checked"
+   "verdict": "could_not_check",
+   "detail": "key pinned, head not anchored: the head at seq 842 is not vouched for by anything outside the world (no checkpoint was supplied). The genesis hash fixes only the operator key and a checkpoint only the history up to its seq, so entries after that could have been rewritten. Next step: pass --checkpoints with an operator-signed checkpoint at seq 842 (the mirror's HEAD.json checkpoint, with the ledger the mirror holds)"
   },
   {
    "id": "shape",
    "verdict": "verified",
-   "detail": "837 checked"
+   "detail": "842 checked"
   },
   {
    "id": "seq",
    "verdict": "verified",
-   "detail": "837 checked"
+   "detail": "842 checked"
   },
   {
    "id": "prev_hash",
    "verdict": "verified",
-   "detail": "837 checked"
+   "detail": "842 checked"
   },
   {
    "id": "entry_hash",
    "verdict": "verified",
-   "detail": "837 checked"
+   "detail": "842 checked"
   },
   {
    "id": "at_monotonic",
    "verdict": "verified",
-   "detail": "837 checked"
+   "detail": "842 checked"
   },
   {
    "id": "genesis",
@@ -179,7 +179,7 @@
   {
    "id": "suspended_action",
    "verdict": "verified",
-   "detail": "795 checked"
+   "detail": "800 checked"
   },
   {
    "id": "text_rules",
@@ -194,27 +194,27 @@
   {
    "id": "agent_auth",
    "verdict": "verified",
-   "detail": "795 checked"
+   "detail": "800 checked"
   },
   {
    "id": "agent_route",
    "verdict": "verified",
-   "detail": "795 checked"
+   "detail": "800 checked"
   },
   {
    "id": "agent_signature",
    "verdict": "verified",
-   "detail": "795 checked"
+   "detail": "800 checked"
   },
   {
    "id": "agent_nonce",
    "verdict": "verified",
-   "detail": "795 checked"
+   "detail": "800 checked"
   },
   {
    "id": "clock_skew",
    "verdict": "verified",
-   "detail": "795 checked"
+   "detail": "800 checked"
   },
   {
    "id": "pass_granted",
@@ -224,12 +224,12 @@
   {
    "id": "actor_registered",
    "verdict": "verified",
-   "detail": "769 checked"
+   "detail": "774 checked"
   },
   {
    "id": "pass_required",
    "verdict": "verified",
-   "detail": "296 checked"
+   "detail": "304 checked"
   },
   {
    "id": "world_origin",
@@ -239,12 +239,12 @@
   {
    "id": "world_join",
    "verdict": "verified",
-   "detail": "155 checked"
+   "detail": "160 checked"
   },
   {
    "id": "agent_seq",
    "verdict": "verified",
-   "detail": "769 checked"
+   "detail": "774 checked"
   },
   {
    "id": "house_agent",
@@ -259,12 +259,12 @@
   {
    "id": "gather_adjacent",
    "verdict": "verified",
-   "detail": "111 checked"
+   "detail": "113 checked"
   },
   {
    "id": "ap_bound",
    "verdict": "verified",
-   "detail": "564 checked"
+   "detail": "566 checked"
   },
   {
    "id": "move_adjacent",
@@ -284,7 +284,7 @@
   {
    "id": "contribute_bound",
    "verdict": "verified",
-   "detail": "19 checked"
+   "detail": "22 checked"
   },
   {
    "id": "motion_closed",
@@ -340,8 +340,8 @@
   }
  ],
  "counts": {
-  "verified": 41,
+  "verified": 40,
   "mismatch": 1,
-  "could_not_check": 20
+  "could_not_check": 21
  }
 }

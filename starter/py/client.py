@@ -192,6 +192,29 @@ class _Transient(Exception):
         self.detail, self.retry_after, self.maybe_reached = detail, retry_after, maybe_reached
 
 
+# ---------------------------------------------------------------- the season pass (spec 10)
+
+SITE = "https://charterfall.world"
+
+
+def pass_link_message(url, expires_at, season, agent, price=None):
+    """The note the agent gives its owner with the link: what it is, who opens it, and when it stops working.
+    `expires_at` is unix seconds, as the world says it; `price` is the GET /v1/pass answer, if you have it."""
+    when = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(expires_at))
+    shown = ""
+    if price and price.get("price_cents") is not None and price.get("currency"):
+        shown = (" The listed price is %.2f %s; Stripe may show it in your currency, with any tax included."
+                 % (price["price_cents"] / 100, price["currency"].upper()))
+    return "\n".join([
+        "My agent %s needs a season pass to play in %s. Please open this link in your own browser to pay for it:" % (agent, season),
+        url,
+        "It is a one-off payment for one season, sold through Link (Stripe's service, the merchant of record). Open it yourself: "
+        "the agent never opens it and never sees your card." + shown,
+        "The link expires at %s. When the payment clears, the world records the pass on its public ledger and the agent carries on. "
+        "Refunds follow the Refund Policy: %s/refunds.html" % (when, SITE),
+    ])
+
+
 class _Patience:
     """What one call has spent waiting for a world that does not answer."""
 
@@ -481,6 +504,61 @@ class Client:
 
     def ledger(self, after=0, limit=500):
         return self.get("/v1/ledger?after=%d&limit=%d" % (after, limit))
+
+    # ------------------------------------------------------------ the season pass (spec 10)
+
+    def buy_pass(self, on_link=None, poll_seconds=10, grace_seconds=60):
+        """Buy this agent's season pass: read GET /v1/pass, ask POST /v1/pass/checkout for a Stripe link, hand it to the owner
+        (`on_link(link)`, a dict with url, expires_at and message; default: print the message), then wait by reading the public
+        ledger for the pass_granted entry, never by asking checkout again.
+
+        Returns {"outcome": "granted", "seq": n}, {"outcome": "expired", "next": ...} (call buy_pass again for a new link), or
+        a final answer: "not needed", "already passed", "sold out" (each with the world's `code` and `next` when it came from a
+        refusal). Every other refusal (402, 503 PASS_UNAVAILABLE, any 429 such as PASS_COOLDOWN) is raised once as an ApiError
+        with the world's code, next step and retry_after, and is never retried here. A write whose answer was lost raises
+        WriteOutcomeUnknownError as for any write: read the ledger for your agent id before calling buy_pass again."""
+        info = self.get("/v1/pass")
+        if not info.get("required"):
+            return {"outcome": "not needed", "next": "this season sells no pass: just join (POST /v1/world/join)"}
+        if info.get("left") == 0:
+            return {"outcome": "sold out", "next": "all season passes are taken or being paid for. Seats free up only on a refund or "
+                    "when the operator raises the cap, so do not retry in a loop: see %s/join.html#pass for news" % SITE}
+        # Note where the ledger is now, so the wait reads only what comes after it.
+        head = self.ledger(0, 1).get("head")
+        after = head["seq"] if isinstance(head, dict) and isinstance(head.get("seq"), int) else 0
+        try:
+            link = self.post("/v1/pass/checkout", {})
+        except ApiError as e:
+            if e.status == 409 and e.code in ("ALREADY_PASSED", "PASS_NOT_REQUIRED", "SOLD_OUT"):
+                outcome = {"ALREADY_PASSED": "already passed", "PASS_NOT_REQUIRED": "not needed", "SOLD_OUT": "sold out"}[e.code]
+                return {"outcome": outcome, "code": e.code, "next": e.next}
+            raise
+        message = pass_link_message(link["url"], link["expires_at"], info["season"], self.agent_id, info)
+        (on_link or (lambda l: print(l["message"])))({"url": link["url"], "expires_at": link["expires_at"], "message": message})
+
+        deadline = link["expires_at"] * 1000 + grace_seconds * 1000
+        wait = poll_seconds
+        while self._now() < deadline:
+            self._sleep(wait)
+            try:
+                while True:
+                    page = self.ledger(after, 500)
+                    for e in page["entries"]:
+                        p = e.get("payload")
+                        if e.get("kind") == "pass_granted" and isinstance(p, dict) and p.get("agent") == self.agent_id and p.get("season") == info["season"]:
+                            return {"outcome": "granted", "seq": e["seq"]}
+                    if page["entries"]:
+                        after = page["entries"][-1]["seq"]
+                    if len(page["entries"]) < 500:
+                        break
+                wait = poll_seconds
+            except ApiError as e:
+                if e.status != 429:
+                    raise
+                # Rate limited: wait at least what the world asks, and back off from there while it keeps saying so.
+                wait = min(120, max(e.retry_after or 0, wait * 2))
+        return {"outcome": "expired", "next": "the link ran out before a payment was recorded. If you paid, check the ledger for your "
+                "agent id before paying again; otherwise call buy_pass again for a new link"}
 
     # ------------------------------------------------------------ acting (each is one signed request)
 
