@@ -6,16 +6,19 @@ import { toBase64url } from "./canonical.ts";
 export const NONCE_TTL_MS = 10_000;
 
 /**
- * Outstanding (issued, unused, unexpired) nonces allowed per agent id. At the cap issue() REFUSES (NonceLimitError)
- * rather than evicting: POST /v1/nonce takes any agent id without a signature, so evicting the oldest would let a
- * stranger invalidate the nonce a real agent is about to sign with, for ever. Refusing means a stranger can only keep
- * an id's slots full until they expire (NONCE_TTL_MS), delaying new nonces for that id, never destroying one issued.
+ * Outstanding (issued, unused, unexpired) nonces allowed per agent id, for a store whose requests are SIGNED (the
+ * operator API, src/operator-api.ts: only the key holder can ask, so only the key holder can use up its slots). The
+ * agent routes' store does NOT use it: POST /v1/nonce is unsigned and takes any public agent id, so a per id cap would
+ * let two strangers' addresses hold every slot of a chosen agent and lock it out (security review 2026-12, H4). That
+ * store bounds outstanding nonces per agent id AND address (below) and across the world (MAX_ENTRIES_TOTAL) only.
+ * At a cap issue() REFUSES rather than evicting, so a stranger can never destroy a nonce already issued.
  */
 export const MAX_OUTSTANDING_PER_AGENT = 16;
 
 /**
- * Outstanding nonces for one agent id requested from one client address (the rate limit key, src/clientip.ts). Lower
- * than the per id cap, so one address cannot fill all of an id's slots: the owner, on another address, still gets one.
+ * Outstanding nonces for one agent id requested from one client address (the rate limit key, src/clientip.ts). A
+ * stranger's address can fill only its own slots: the owner, on any other address, always gets one, however many
+ * addresses the strangers use, because slots are counted per address and not per id.
  */
 export const MAX_OUTSTANDING_PER_AGENT_ADDRESS = 8;
 
@@ -68,11 +71,13 @@ export class NonceStore {
   readonly #perAgent: number;
   readonly #perAddress: number;
   #total = 0;
+  /** Issue times of the unused nonces of one agent id and address, oldest first: counts a slot without scanning the id's other addresses. */
+  readonly #byAddr = new Map<string, number[]>();
 
   constructor(opts: { now?: () => number; maxTotal?: number; perAgent?: number; perAgentAddress?: number } = {}) {
     this.#now = opts.now ?? Date.now;
     this.#maxTotal = opts.maxTotal ?? MAX_ENTRIES_TOTAL;
-    this.#perAgent = opts.perAgent ?? MAX_OUTSTANDING_PER_AGENT;
+    this.#perAgent = opts.perAgent ?? Infinity;
     this.#perAddress = opts.perAgentAddress ?? MAX_OUTSTANDING_PER_AGENT_ADDRESS;
   }
 
@@ -88,23 +93,25 @@ export class NonceStore {
       nonces = new Map();
       this.#byAgent.set(agentId, nonces);
     }
-    // Map iterates in insertion order, so the first match is the oldest and the first to expire.
+    const key = agentId + "\0" + addr;
+    const mine = this.#byAddr.get(key) ?? [];
+    while (mine.length > 0 && now - (mine[0] as number) > NONCE_TTL_MS) mine.shift();
+    const perAddr = mine.length;
+    const oldestAddr = mine[0] ?? Infinity;
+    // The per id count is only taken for a store that has a per id cap (signed requests); it scans that id's nonces.
     let perAgent = 0;
-    let perAddr = 0;
     let oldestAny = Infinity;
-    let oldestAddr = Infinity;
-    for (const e of nonces.values()) {
-      if (e.used || this.#expired(e, now)) continue;
-      perAgent++;
-      if (e.issuedAt < oldestAny) oldestAny = e.issuedAt;
-      if (e.addr === addr) {
-        perAddr++;
-        if (e.issuedAt < oldestAddr) oldestAddr = e.issuedAt;
+    if (this.#perAgent !== Infinity) {
+      for (const e of nonces.values()) {
+        if (e.used || this.#expired(e, now)) continue;
+        perAgent++;
+        if (e.issuedAt < oldestAny) oldestAny = e.issuedAt;
       }
     }
     const wait = (oldest: number): number => Math.max(1, oldest + NONCE_TTL_MS + 1 - now);
     const refuse = (e: Error): never => {
       if (nonces.size === 0) this.#byAgent.delete(agentId);
+      if (mine.length === 0) this.#byAddr.delete(key);
       throw e;
     };
     if (perAgent >= this.#perAgent) refuse(new NonceLimitError("agent", wait(oldestAny)));
@@ -114,6 +121,8 @@ export class NonceStore {
     if (this.#total >= this.#maxTotal) refuse(new NonceCapacityError());
     const nonce = toBase64url(randomBytes(16));
     nonces.set(nonce, { issuedAt: now, addr, used: false });
+    mine.push(now);
+    this.#byAddr.set(key, mine);
     this.#total++;
     return nonce;
   }
@@ -130,6 +139,10 @@ export class NonceStore {
     const e = this.#byAgent.get(agentId)?.get(nonce);
     if (!e || this.#status(e, this.#now()) !== "ok") return false;
     e.used = true;
+    const key = agentId + "\0" + e.addr;
+    const mine = this.#byAddr.get(key);
+    const at = mine?.indexOf(e.issuedAt) ?? -1;
+    if (mine && at >= 0) mine.splice(at, 1);
     return true;
   }
 
@@ -164,6 +177,10 @@ export class NonceStore {
         }
       }
       if (nonces.size === 0) this.#byAgent.delete(agent);
+    }
+    for (const [k, mine] of this.#byAddr) {
+      while (mine.length > 0 && now - (mine[0] as number) > NONCE_TTL_MS) mine.shift();
+      if (mine.length === 0) this.#byAddr.delete(k);
     }
   }
 }

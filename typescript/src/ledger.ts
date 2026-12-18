@@ -210,6 +210,17 @@ export interface Gate {
   chain?: boolean;
 }
 
+/**
+ * One entry of a run (Ledger.appendRun). `payload` is judged inside the queue, so it reads the state every earlier entry left.
+ * `operator` writes an operator-signed entry, otherwise a world entry. `post` runs right after the entry is stored and applied.
+ */
+export interface RunStep {
+  kind: string;
+  payload: Json | ((seq: number) => Json);
+  operator?: OperatorIdentity;
+  post?: (entry: LedgerEntry) => void;
+}
+
 export interface LedgerOptions {
   /** Injectable for tests; milliseconds since the epoch. */
   clock?: () => number;
@@ -433,6 +444,26 @@ export class Ledger {
    */
   appendWorld(kind: string, payload: Json | ((seq: number) => Json)): Promise<LedgerEntry> {
     return this.#append(kind, "world", payload, null);
+  }
+
+  /**
+   * A run of world or operator entries written in ONE queue turn: `step(null)` is asked inside the queue for the first, then
+   * `step(previous)` after each write, until it returns null. No other append can land between them, and every decision is
+   * made from the state the entry before it left, so a close that is no longer due, or a founding already written, is never
+   * written from a stale reading (security review 2026-12, H1 to H3). An entry written stays written if a later one fails.
+   */
+  appendRun(step: (prev: LedgerEntry | null) => RunStep | null): Promise<LedgerEntry[]> {
+    return this.#serialize(async (ph) => {
+      const out: LedgerEntry[] = [];
+      let prev: LedgerEntry | null = null;
+      for (let s = step(null); s; s = step(prev)) {
+        const op = s.operator;
+        prev = await this.#write(s.kind, op ? op.keyId : "world", s.payload, op ? { key_id: op.keyId, sig: "" } : null, op, undefined, undefined, out.length === 0 ? ph : undefined);
+        out.push(prev);
+        s.post?.(prev);
+      }
+      return out;
+    });
   }
 
   /** auth is the exact signed request block; payload is the request body. */

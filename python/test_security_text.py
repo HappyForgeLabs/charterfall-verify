@@ -26,7 +26,7 @@ class TestSharedTextVectors(unittest.TestCase):
         self.assertGreaterEqual(len(DOC["vectors"]), 70)
         for v in DOC["vectors"]:
             lo, hi, nl = V.TEXT_FIELDS[v["field"]]
-            self.assertEqual(V.text_rule(v["value"], lo, hi, nl, True, BLOCKLIST), v["rule"], "%s: %r" % (v["note"], v["value"]))
+            self.assertEqual(V.text_rule(v["value"], lo, hi, nl, True, BLOCKLIST, v["field"] in V.SPLIT_WORDS_FIELDS), v["rule"], "%s: %r" % (v["note"], v["value"]))
 
     def test_text_rules_the_fold_of_every_shared_vector(self):
         self.assertGreaterEqual(len(DOC["folds"]), 5)
@@ -91,3 +91,13 @@ class TestLinkRuleDiffers(unittest.TestCase):
         self.assertEqual(faults, [], "a ledger the server would have written, and the reference verifier passes, is a mismatch here")
 
 
+
+
+class TestLinkRuleCost(unittest.TestCase):
+    def test_link_rule_is_linear_on_a_long_run_of_label_characters(self):
+        # 4000 U+33C2 fold to 16000 characters "a.m." (security review 2026-12, C2): the old patterns took seconds here.
+        import time
+        t0 = time.perf_counter()
+        for _ in range(3):
+            self.assertIsNone(V.text_rule("㏂" * 4000, 0, 4000, True, True, None))
+        self.assertLess((time.perf_counter() - t0) / 3, 0.25)

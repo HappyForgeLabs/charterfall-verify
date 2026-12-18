@@ -4,7 +4,7 @@
   {
    "id": "entry_hash",
    "verdict": "mismatch",
-   "detail": "stored 64b08e043b9a83d8008f0e5807be9a8848a01da68a9f933497b2819756e7f9a2, recomputed 1af26d5940dd9c4e9d7b2d74ee0c9f832b34d3b2b8e2fab0131fbe6eef317222",
+   "detail": "stored 567252313918e861baee283badd71ddaaa6d0a169ebd1d9494cee2022b101292, recomputed 564097610b7ce57dd51ed5408b5efbc9bdbe0f6de76e27f05c04e772b5483afa",
    "seq": 6
   },
   {
@@ -16,7 +16,7 @@
   {
    "id": "agent_signature",
    "verdict": "mismatch",
-   "detail": "signature does not verify against the key registered for agt_ae54e783aceec7e3da73",
+   "detail": "signature does not verify against the key registered for agt_fc5948ad93010dd60c5d",
    "seq": 6
   },
   {
@@ -46,37 +46,37 @@
   {
    "id": "world_join",
    "verdict": "mismatch",
-   "detail": "agt_ae54e783aceec7e3da73 did gathered before joining the world",
+   "detail": "agt_fc5948ad93010dd60c5d did gathered before joining the world",
    "seq": 12
   },
   {
    "id": "world_join",
    "verdict": "mismatch",
-   "detail": "agt_ae54e783aceec7e3da73 did gathered before joining the world",
+   "detail": "agt_fc5948ad93010dd60c5d did gathered before joining the world",
    "seq": 13
   },
   {
    "id": "world_join",
    "verdict": "mismatch",
-   "detail": "agt_ae54e783aceec7e3da73 did built before joining the world",
+   "detail": "agt_fc5948ad93010dd60c5d did built before joining the world",
    "seq": 14
   },
   {
    "id": "motion_closed",
    "verdict": "mismatch",
-   "detail": "payload {\"abstain\":0,\"aye\":0,\"effect\":\"none\",\"electorate\":1,\"motion\":16,\"nay\":0,\"outcome\":\"failed\",\"quorum\":1} differs from the recomputed {\"abstain\":0,\"aye\":0,\"effect\":\"none\",\"electorate\":0,\"motion\":16,\"nay\":0,\"outcome\":\"failed\",\"quorum\":0}",
+   "detail": "payload {\"abstain\":0,\"aye\":0,\"effect\":\"none\",\"electorate\":1,\"motion\":16,\"nay\":0,\"outcome\":\"failed\",\"quorum\":2} differs from the recomputed {\"abstain\":0,\"aye\":0,\"effect\":\"none\",\"electorate\":0,\"motion\":16,\"nay\":0,\"outcome\":\"failed\",\"quorum\":2}",
    "seq": 20
   },
   {
    "id": "motion_closed",
    "verdict": "mismatch",
-   "detail": "payload {\"abstain\":0,\"aye\":0,\"effect\":\"none\",\"electorate\":1,\"motion\":18,\"nay\":0,\"outcome\":\"failed\",\"quorum\":1} differs from the recomputed {\"abstain\":0,\"aye\":0,\"effect\":\"none\",\"electorate\":0,\"motion\":18,\"nay\":0,\"outcome\":\"failed\",\"quorum\":0}",
+   "detail": "payload {\"abstain\":0,\"aye\":0,\"effect\":\"none\",\"electorate\":1,\"motion\":18,\"nay\":0,\"outcome\":\"failed\",\"quorum\":2} differs from the recomputed {\"abstain\":0,\"aye\":0,\"effect\":\"none\",\"electorate\":0,\"motion\":18,\"nay\":0,\"outcome\":\"failed\",\"quorum\":2}",
    "seq": 22
   },
   {
    "id": "agent_drowned",
    "verdict": "mismatch",
-   "detail": "agt_ae54e783aceec7e3da73 had not joined the world",
+   "detail": "agt_fc5948ad93010dd60c5d had not joined the world",
    "seq": 45
   },
   {
@@ -106,13 +106,13 @@
   {
    "id": "world_join",
    "verdict": "mismatch",
-   "detail": "agt_ae54e783aceec7e3da73 moved before joining the world",
+   "detail": "agt_fc5948ad93010dd60c5d moved before joining the world",
    "seq": 52
   },
   {
    "id": "world_join",
    "verdict": "mismatch",
-   "detail": "agt_ae54e783aceec7e3da73 moved before joining the world",
+   "detail": "agt_fc5948ad93010dd60c5d moved before joining the world",
    "seq": 53
   },
   {
@@ -124,55 +124,55 @@
   {
    "id": "drowning",
    "verdict": "mismatch",
-   "detail": "agent_drowned by world at 1003024001000 is refused by the world rules: NOT_DROWNED, the drowning of agt_02d735e37550ed464c8f is {\"agent\":\"agt_02d735e37550ed464c8f\",\"q\":65,\"r\":126,\"at_level\":310,\"respawn\":{\"q\":65,\"r\":125},\"cargo\":{}} (at 1000604800000), not {\"agent\":\"agt_02d735e37550ed464c8f\",\"q\":65,\"r\":126,\"at_level\":350,\"respawn\":{\"q\":66,\"r\":124},\"cargo\":{}}",
+   "detail": "agent_drowned by world at 1003024001000 is refused by the world rules: NOT_DROWNED, the drowning of agt_46051f67eb1f48ad1a62 is {\"agent\":\"agt_46051f67eb1f48ad1a62\",\"q\":65,\"r\":126,\"at_level\":310,\"respawn\":{\"q\":65,\"r\":125},\"cargo\":{}} (at 1000604800000), not {\"agent\":\"agt_46051f67eb1f48ad1a62\",\"q\":65,\"r\":126,\"at_level\":350,\"respawn\":{\"q\":66,\"r\":124},\"cargo\":{}}",
    "seq": 44
   },
   {
    "id": "drowning",
    "verdict": "mismatch",
-   "detail": "moved by agt_02d735e37550ed464c8f at 1003888000030 is refused by the world rules: DROWNED, agt_02d735e37550ed464c8f drowned at 1000604800000 and its agent_drowned entry was not written before this moved",
+   "detail": "moved by agt_46051f67eb1f48ad1a62 at 1003888000030 is refused by the world rules: DROWNED, agt_46051f67eb1f48ad1a62 drowned at 1000604800000 and its agent_drowned entry was not written before this moved",
    "seq": 54
   },
   {
    "id": "drowning",
    "verdict": "mismatch",
-   "detail": "moved by agt_02d735e37550ed464c8f at 1003888000040 is refused by the world rules: DROWNED, agt_02d735e37550ed464c8f drowned at 1000604800000 and its agent_drowned entry was not written before this moved",
+   "detail": "moved by agt_46051f67eb1f48ad1a62 at 1003888000040 is refused by the world rules: DROWNED, agt_46051f67eb1f48ad1a62 drowned at 1000604800000 and its agent_drowned entry was not written before this moved",
    "seq": 55
   },
   {
    "id": "drowning",
    "verdict": "mismatch",
-   "detail": "agt_02d735e37550ed464c8f stood on (65, 126), which was water at 1000604800000 (level 310), but no agent_drowned was written for it before season_closed",
+   "detail": "agt_46051f67eb1f48ad1a62 stood on (65, 126), which was water at 1000604800000 (level 310), but no agent_drowned was written for it before season_closed",
    "seq": 120
   },
   {
    "id": "drowning",
    "verdict": "mismatch",
-   "detail": "agt_02d735e37550ed464c8f stood on (65, 125), which was water at 1002419200000 (level 340), but no agent_drowned was written for it before season_closed",
+   "detail": "agt_46051f67eb1f48ad1a62 stood on (65, 125), which was water at 1002419200000 (level 340), but no agent_drowned was written for it before season_closed",
    "seq": 120
   },
   {
    "id": "drowning",
    "verdict": "mismatch",
-   "detail": "agt_02d735e37550ed464c8f stood on (67, 125), which was water at 1003024000000 (level 350), but no agent_drowned was written for it before season_closed",
+   "detail": "agt_46051f67eb1f48ad1a62 stood on (67, 125), which was water at 1003024000000 (level 350), but no agent_drowned was written for it before season_closed",
    "seq": 120
   },
   {
    "id": "drowning",
    "verdict": "mismatch",
-   "detail": "agt_02d735e37550ed464c8f stood on (66, 124), which was water at 1004233600000 (level 370), but no agent_drowned was written for it before season_closed",
+   "detail": "agt_46051f67eb1f48ad1a62 stood on (66, 124), which was water at 1004233600000 (level 370), but no agent_drowned was written for it before season_closed",
    "seq": 120
   },
   {
    "id": "drowning",
    "verdict": "mismatch",
-   "detail": "agt_02d735e37550ed464c8f stood on (67, 124), which was water at 1004838400000 (level 380), but no agent_drowned was written for it before season_closed",
+   "detail": "agt_46051f67eb1f48ad1a62 stood on (67, 124), which was water at 1004838400000 (level 380), but no agent_drowned was written for it before season_closed",
    "seq": 120
   },
   {
    "id": "drowning",
    "verdict": "mismatch",
-   "detail": "agt_02d735e37550ed464c8f stood on (66, 123), which was water at 1005443200000 (level 401), but no agent_drowned was written for it before season_closed",
+   "detail": "agt_46051f67eb1f48ad1a62 stood on (66, 123), which was water at 1005443200000 (level 401), but no agent_drowned was written for it before season_closed",
    "seq": 120
   },
   {
@@ -183,8 +183,8 @@
   },
   {
    "id": "anchor",
-   "verdict": "verified",
-   "detail": "1 checked"
+   "verdict": "could_not_check",
+   "detail": "key pinned, head not anchored: the head at seq 121 is not vouched for by anything outside the world (no checkpoint was supplied). The genesis hash fixes only the operator key and a checkpoint only the history up to its seq, so entries after that could have been rewritten. Next step: pass --checkpoints with an operator-signed checkpoint at seq 121 (the mirror's HEAD.json checkpoint, with the ledger the mirror holds)"
   },
   {
    "id": "shape",
@@ -349,8 +349,8 @@
  ],
  "attested": [],
  "counts": {
-  "verified": 33,
+  "verified": 32,
   "mismatch": 29,
-  "could_not_check": 1
+  "could_not_check": 2
  }
 }

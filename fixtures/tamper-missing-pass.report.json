@@ -1,0 +1,156 @@
+{
+ "verdict": "mismatch",
+ "checks": [
+  {
+   "id": "pass_required",
+   "verdict": "mismatch",
+   "detail": "agt_783c36dd79f25850d4f2 did world_joined at 999999990030 without a pass for season s1",
+   "seq": 5
+  },
+  {
+   "id": "world_spawn",
+   "verdict": "could_not_check",
+   "detail": "seed not yet revealed",
+   "seq": 5
+  },
+  {
+   "id": "discovery",
+   "verdict": "could_not_check",
+   "detail": "seed not yet revealed",
+   "seq": 5
+  },
+  {
+   "id": "drowning",
+   "verdict": "could_not_check",
+   "detail": "seed not yet revealed",
+   "seq": 5
+  },
+  {
+   "id": "season_result",
+   "verdict": "could_not_check",
+   "detail": "season s1 is not closed: seed not yet revealed"
+  },
+  {
+   "id": "anchor",
+   "verdict": "could_not_check",
+   "detail": "key pinned, head not anchored: the head at seq 5 is not vouched for by anything outside the world (no checkpoint was supplied). The genesis hash fixes only the operator key and a checkpoint only the history up to its seq, so entries after that could have been rewritten. Next step: pass --checkpoints with an operator-signed checkpoint at seq 5 (the mirror's HEAD.json checkpoint, with the ledger the mirror holds)"
+  },
+  {
+   "id": "shape",
+   "verdict": "verified",
+   "detail": "5 checked"
+  },
+  {
+   "id": "seq",
+   "verdict": "verified",
+   "detail": "5 checked"
+  },
+  {
+   "id": "prev_hash",
+   "verdict": "verified",
+   "detail": "5 checked"
+  },
+  {
+   "id": "entry_hash",
+   "verdict": "verified",
+   "detail": "5 checked"
+  },
+  {
+   "id": "at_monotonic",
+   "verdict": "verified",
+   "detail": "5 checked"
+  },
+  {
+   "id": "genesis",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "operator_signature",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "season_opened",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "motion_filed",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "suspended_action",
+   "verdict": "verified",
+   "detail": "2 checked"
+  },
+  {
+   "id": "text_rules",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "registration",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "agent_auth",
+   "verdict": "verified",
+   "detail": "2 checked"
+  },
+  {
+   "id": "agent_route",
+   "verdict": "verified",
+   "detail": "2 checked"
+  },
+  {
+   "id": "agent_signature",
+   "verdict": "verified",
+   "detail": "2 checked"
+  },
+  {
+   "id": "agent_nonce",
+   "verdict": "verified",
+   "detail": "2 checked"
+  },
+  {
+   "id": "clock_skew",
+   "verdict": "verified",
+   "detail": "2 checked"
+  },
+  {
+   "id": "actor_registered",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "world_origin",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "world_join",
+   "verdict": "verified",
+   "detail": "1 checked"
+  },
+  {
+   "id": "agent_seq",
+   "verdict": "verified",
+   "detail": "1 checked"
+  }
+ ],
+ "attested": [
+  {
+   "id": "pass_payment",
+   "detail": "season s1: whether each pass was paid for rests on the operator's word, the ledger cannot prove it",
+   "seq": 2
+  }
+ ],
+ "counts": {
+  "verified": 21,
+  "mismatch": 1,
+  "could_not_check": 5
+ }
+}

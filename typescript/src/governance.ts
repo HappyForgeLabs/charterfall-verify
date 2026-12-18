@@ -8,6 +8,7 @@
 
 import { inMap } from "./hex.ts";
 import { parsePhysics, THEME_MIN_VOTES_DEFAULT, type Governance, type Physics, type Resource } from "./physics.ts";
+import { PassState } from "./pass-state.ts";
 import { TownBook, type TownRefusal } from "./towns.ts";
 import { REASON_MAX, REASON_MIN, TEXT_MAX, TITLE_MAX } from "./textlimits.ts";
 
@@ -227,11 +228,11 @@ export function themeChoiceProblem(choice: unknown, themeIds?: readonly string[]
   return (CHOICES as readonly unknown[]).includes(choice) ? null : refuse("BAD_CHOICE", `choice must be one of ${CHOICES.join(", ")}`, "vote aye, nay or abstain");
 }
 
-/** Spec 8.2. Integer ceil of E * pct / 100; only ordinary motions are capped at E. */
+/** Spec 8.2. Integer ceil of E * pct / 100, never below quorum_min. Not capped at E (D77): an electorate smaller than quorum_min cannot reach quorum. */
 export function quorumFor(electorate: number, gov: Governance, isForge: boolean): number {
   if (isForge) return gov.forge_min_votes;
   const pct = Math.floor((electorate * gov.quorum_pct + 99) / 100);
-  return Math.min(electorate, Math.max(gov.quorum_min, pct));
+  return Math.max(gov.quorum_min, pct);
 }
 
 /** The world-filed Forge ballot of D1, spec 8.1. */
@@ -290,6 +291,11 @@ export class Electorate implements Iterable<string> {
   }
 }
 
+/** Which window a motion closes by (D72): the ordinary one, the trade ballot's, the Forge's (vote_ms, never due) or the theme ballot's (never due, always last). */
+function closeClass(m: Motion): number {
+  return m.theme ? 3 : m.forge ? 2 : m.change.type === "trade" ? 1 : 0;
+}
+
 export class GovernanceState {
   #published: Physics | null = null;
   #seasonOpen = false;
@@ -310,6 +316,8 @@ export class GovernanceState {
   // Agents that have ever filed a motion or cast a vote, in any season: the operator may not declare one a house agent (spec 8.6).
   #acted = new Set<string>();
   #joined = new Set<string>();
+  // Passes held, fed by pass_granted and pass_revoked (spec 10.4), for the electorate of a season that requires one (H6).
+  #passes = new PassState();
   // Joined agents that are not house agents, or null when #joined or the house sets changed since it was counted.
   #joinedNonHouse: number | null = null;
   // Every agent-entry time, for the activity window (8.2).
@@ -333,6 +341,16 @@ export class GovernanceState {
   #joinCount = 0;
   #filings = new Map<string, number[]>();
   #motions = new Map<number, Motion>();
+  // The open motions in filing order (a Map keeps insertion order, and a motion leaves it when it closes), and each filer's
+  // count of them, so neither a filing nor a reader walks every motion this season has seen (D72). Reset with the season.
+  #open = new Map<number, Motion>();
+  #openBy = new Map<string, number>();
+  // The same open motions in four queues by close class (ordinary, trade, Forge, theme), each in filing order. Inside a class
+  // every motion has the same window, so while filings arrive in (at, id) order the head is the class's first close and a lookup
+  // never walks the open motions. `#queueSorted` goes false for a class if a filing ever arrives out of order: that class is then scanned.
+  #queues: Motion[][] = [[], [], [], []];
+  #queueHead = [0, 0, 0, 0];
+  #queueSorted = [true, true, true, true];
   // The motion ids in filing order (ascending: a motion's id is its seq), and per filer, so GET /v1/motions finds a page
   // without walking every motion (D53).
   #motionIds: number[] = [];
@@ -357,6 +375,16 @@ export class GovernanceState {
   /** True for a house agent in force and for a retired one: both are house agents for every exclusion (spec 8.6, D26). */
   isHouse(agent: string): boolean {
     return this.#house.has(agent) || this.#retired.has(agent);
+  }
+  /**
+   * Whether the agent counts toward an electorate (spec 8.2): not a house agent, and, in a season that requires a pass, holding
+   * one as the ledger stands. A pass lost to a refund or a dispute takes the agent out of every later electorate, so agents that
+   * keep themselves active for free cannot raise the quorum of votes they cannot cast (H6).
+   */
+  #counts(agent: string): boolean {
+    if (this.isHouse(agent)) return false;
+    const p = this.#published;
+    return p?.pass?.required !== true || this.#passes.holds(p.season, agent);
   }
   /** True only for a house agent declared in the open season: the one who needs no pass (spec 10.5). */
   isHouseInForce(agent: string): boolean {
@@ -384,8 +412,13 @@ export class GovernanceState {
   motion(id: number): Motion | undefined {
     return this.#motions.get(id);
   }
+  /** The open motions in filing order. The work is the open motions, never every motion filed (D72). */
   openMotions(): Motion[] {
-    return [...this.#motions.values()].filter((m) => m.closed === null);
+    return [...this.#open.values()];
+  }
+  /** How many motions `agent` has open: the number checkFile limits (D72). */
+  openCount(agent: string): number {
+    return this.#openBy.get(agent) ?? 0;
   }
   closedMotions(): Motion[] {
     return [...this.#motions.values()].filter((m) => m.closed !== null);
@@ -460,19 +493,19 @@ export class GovernanceState {
     // Counted once per change of the joined or house sets, not per reader: the theme ballot is on every first page (D53).
     if (this.#joinedNonHouse === null) {
       let n = 0;
-      for (const a of this.#joined) if (!this.isHouse(a)) n++;
+      for (const a of this.#joined) if (this.#counts(a)) n++;
       this.#joinedNonHouse = n;
     }
     return this.#joinedNonHouse;
   }
   /** Whether `agent` is in the motion's electorate (spec 8.2): the frozen one, or for the Forge and theme ballots the joined agents now. House agents never are. */
   inElectorate(m: Motion, agent: string): boolean {
-    if (this.isHouse(agent)) return false;
+    if (!this.#counts(agent)) return false;
     return m.electorate ? m.electorate.has(agent) : this.#joined.has(agent);
   }
   /** The motion's electorate as agent ids, sorted: the frozen one, or for the Forge and theme ballots the joined agents that are not house agents now. */
   electorateIds(m: Motion): string[] {
-    const ids = m.electorate ? [...m.electorate] : [...this.#joined].filter((a) => !this.isHouse(a));
+    const ids = m.electorate ? [...m.electorate] : [...this.#joined].filter((a) => this.#counts(a));
     return ids.sort();
   }
   /** Every house agent, in force or retired: the only agents whose votes a public tally leaves out (spec 8.6). At most a few. */
@@ -536,7 +569,7 @@ export class GovernanceState {
       const members: number[] = [];
       for (const a of this.#joined) {
         this.electorateVisits++;
-        if (this.isHouse(a)) continue;
+        if (!this.#counts(a)) continue;
         if (this.#activeIn(this.#activity.get(a), from, at)) members.push(this.#indexOf(a));
       }
       let top = -1;
@@ -552,7 +585,7 @@ export class GovernanceState {
       all.sort((x, y) => x[1] - y[1]);
       this.#recent = new Map(all);
       this.#liveClear();
-      for (const a of this.#recent.keys()) if (this.#joined.has(a) && !this.isHouse(a)) this.#liveAdd(a);
+      for (const a of this.#recent.keys()) if (this.#joined.has(a) && this.#counts(a)) this.#liveAdd(a);
     }
     for (const [a, t] of this.#recent) {
       if (t >= from) break;
@@ -598,7 +631,7 @@ export class GovernanceState {
       if (this.#activityGlobalSorted) {
         this.#recent.delete(e.actor);
         this.#recent.set(e.actor, e.at);
-        if (this.#joined.has(e.actor) && !this.isHouse(e.actor)) this.#liveAdd(e.actor);
+        if (this.#joined.has(e.actor) && this.#counts(e.actor)) this.#liveAdd(e.actor);
       }
     }
     const p = isObj(e.payload) ? e.payload : {};
@@ -617,6 +650,11 @@ export class GovernanceState {
         this.#joinedNonHouse = null;
         this.#filings = new Map();
         this.#motions = new Map();
+        this.#open = new Map();
+        this.#openBy = new Map();
+        this.#queues = [[], [], [], []];
+        this.#queueHead = [0, 0, 0, 0];
+        this.#queueSorted = [true, true, true, true];
         this.#motionIds = [];
         this.#byFiler = new Map();
         this.towns.reset();
@@ -633,10 +671,23 @@ export class GovernanceState {
         if (this.#seasonOpen) {
           if (!this.#joined.has(e.actor)) this.#joinSeq.set(e.actor, this.#joinCount++);
           this.#joined.add(e.actor);
-          if (this.#activityGlobalSorted && this.#recent.has(e.actor) && !this.isHouse(e.actor)) this.#liveAdd(e.actor);
+          if (this.#activityGlobalSorted && this.#recent.has(e.actor) && this.#counts(e.actor)) this.#liveAdd(e.actor);
         }
         this.#joinedNonHouse = null;
         break;
+      case "pass_granted":
+      case "pass_revoked": {
+        this.#passes.apply(e);
+        const who = p["agent"];
+        if (typeof who === "string" && this.#joined.has(who)) {
+          // H6: the live candidate set follows the pass, so a revoked agent leaves it and a regranted one returns if it is still active.
+          if (this.#counts(who)) {
+            if (this.#activityGlobalSorted && this.#recent.has(who)) this.#liveAdd(who);
+          } else this.#liveDel(who);
+          this.#joinedNonHouse = null;
+        }
+        break;
+      }
       case "house_agent_declared":
         if (typeof p["agent"] === "string" && !this.#retired.has(p["agent"])) {
           this.#house.add(p["agent"]);
@@ -672,10 +723,18 @@ export class GovernanceState {
           const c = p["change"] as Extract<Change, { type: "found_town" }>;
           this.towns.reserve(e.seq, c.q, c.r);
         }
-        this.#motions.set(e.seq, {
+        const filed: Motion = {
           id: e.seq, filer: e.actor, at: e.at, title: String(p["title"]), text: String(p["text"]),
           change: p["change"] as Change, forge, theme, electorate, votes: new Map(), counts: new Map(), closed: null,
-        });
+        };
+        this.#motions.set(e.seq, filed);
+        this.#open.set(e.seq, filed);
+        const cls = closeClass(filed);
+        const queue = this.#queues[cls] as Motion[];
+        const tail = queue[queue.length - 1];
+        if (tail && (tail.at > filed.at || (tail.at === filed.at && tail.id > filed.id))) this.#queueSorted[cls] = false;
+        queue.push(filed);
+        this.#openBy.set(e.actor, (this.#openBy.get(e.actor) ?? 0) + 1);
         this.#motionIds.push(e.seq);
         const mine = this.#byFiler.get(e.actor);
         if (mine) mine.push(e.seq);
@@ -697,6 +756,11 @@ export class GovernanceState {
         const m = typeof p["motion"] === "number" ? this.#motions.get(p["motion"]) : undefined;
         if (!m || m.closed) return;
         m.closed = p as unknown as ClosedPayload;
+        // The one place a motion becomes closed: every ballot, ordinary, Forge, theme or trade, and a season close's, comes through here.
+        this.#open.delete(m.id);
+        const left = (this.#openBy.get(m.filer) ?? 1) - 1;
+        if (left > 0) this.#openBy.set(m.filer, left);
+        else this.#openBy.delete(m.filer);
         this.towns.release(m.id);
         if (!isThemeClose(m.closed) && m.closed.effect === "applied") {
           const last = this.#effects[this.#effects.length - 1];
@@ -756,7 +820,7 @@ export class GovernanceState {
     if (!g.ok) return g;
     if (!this.#joined.has(agent)) return refuse("NOT_IN_WORLD", "join the season before filing a motion", "POST /v1/world/join first");
     const gov = (this.#physics as Physics).governance as Governance;
-    const open = this.openMotions().filter((m) => m.filer === agent).length;
+    const open = this.openCount(agent);
     if (open >= gov.max_open_per_agent) {
       return refuse("TOO_MANY_OPEN", `you already have ${open} open motions (limit ${gov.max_open_per_agent})`, "wait for one of your motions to close");
     }
@@ -831,6 +895,12 @@ export class GovernanceState {
     return { motion: m.id, aye, nay, abstain, electorate: E, quorum, outcome: passed ? "passed" : "failed", effect };
   }
 
+  /**
+   * The order a batch closes in. The Forge ballot has no window of its own; it sorts as if it had vote_ms (it has no effect, so
+   * its place changes nothing). The theme ballot (D28) always sorts after every other motion: it is the last close before season_closed.
+   */
+  #closeOrder = (a: Motion, b: Motion): number => Number(a.theme) - Number(b.theme) || a.at + this.windowOf(a) - (b.at + this.windowOf(b)) || a.id - b.id;
+
   /** Closes a batch in order, letting each applied effect shape the validity of the next. */
   #closeBatch(ms: Motion[]): ClosedPayload[] {
     if (!this.#physics) return [];
@@ -839,9 +909,7 @@ export class GovernanceState {
     const enabled = new Set(this.#enabled);
     // Cap and spacing at close see the sites that earlier closes in this batch put on hold.
     const towns = this.towns.clone();
-    // The Forge ballot has no window of its own; it sorts as if it had vote_ms (it has no effect, so its place changes nothing).
-    // The theme ballot (D28) always sorts after every other motion: it is the last close before season_closed.
-    ms.sort((a, b) => Number(a.theme) - Number(b.theme) || a.at + this.windowOf(a) - (b.at + this.windowOf(b)) || a.id - b.id);
+    ms.sort(this.#closeOrder);
     const out: ClosedPayload[] = [];
     for (const m of ms) {
       if (m.theme) {
@@ -864,6 +932,41 @@ export class GovernanceState {
   dueCloses(t: number): ClosedPayload[] {
     if (!this.#physics?.governance || !this.#seasonOpen) return [];
     return this.#closeBatch(this.openMotions().filter((m) => !m.forge && !m.theme && m.at + this.windowOf(m) <= t));
+  }
+
+  /**
+   * `dueCloses(t)[0]`, computed alone (D72). The first payload of a batch sees the unmodified state, so it is the payload of the
+   * first motion in the batch's order judged on its own: one pass finds that motion by the same order, one payload is computed.
+   */
+  nextDueClose(t: number): ClosedPayload | undefined {
+    if (!this.#physics?.governance || !this.#seasonOpen) return undefined;
+    return this.#firstClose((m) => !m.forge && !m.theme && m.at + this.windowOf(m) <= t);
+  }
+
+  /** `closeAllOpen(t)[0]`, computed alone: the first open motion in the batch's order (D72). */
+  nextCloseAllOpen(_t: number): ClosedPayload | undefined {
+    return this.#firstClose(() => true);
+  }
+
+  #firstClose(want: (m: Motion) => boolean): ClosedPayload | undefined {
+    if (!this.#physics) return undefined;
+    let first: Motion | undefined;
+    const consider = (m: Motion): void => {
+      if (want(m) && (first === undefined || this.#closeOrder(m, first) < 0)) first = m;
+    };
+    for (let c = 0; c < 4; c++) {
+      const queue = this.#queues[c] as Motion[];
+      let head = this.#queueHead[c] as number;
+      while (head < queue.length && (queue[head] as Motion).closed !== null) head++;
+      this.#queueHead[c] = head;
+      if (this.#queueSorted[c]) {
+        // One window per class and filings in (at, id) order: the first open one closes first, and if it is not wanted none after it is.
+        if (head < queue.length) consider(queue[head] as Motion);
+      } else {
+        for (let i = head; i < queue.length; i++) if ((queue[i] as Motion).closed === null) consider(queue[i] as Motion);
+      }
+    }
+    return first === undefined ? undefined : this.#closeBatch([first])[0];
   }
 
   /** Season close: every open motion, with the votes so far. `_t` is the close time; unused because votes are already at most t. */

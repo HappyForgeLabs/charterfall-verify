@@ -59,7 +59,7 @@ class TestSigningMaterialDiffers(unittest.TestCase):
         small(c)
         build(c)
         # Pinned (D25), so the verdict can only come from the entry under test, never from a missing anchor.
-        rep = V.verify_entries(V.load_json(json.dumps(c.entries)), genesis_hash=c.entries[0]["entry_hash"])
+        rep = T.head_anchored(V.verify_entries(V.load_json(json.dumps(c.entries)), genesis_hash=c.entries[0]["entry_hash"]))
         return rep["verdict"], T.verdicts(rep)
 
     def test_signing_material_control_the_same_ledger_without_the_odd_entry_is_verified(self):

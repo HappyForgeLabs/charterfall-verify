@@ -1,6 +1,14 @@
 // Which agents hold a season pass, rebuilt from the ledger. Pure: no payment processor, secrets or I/O, so the public verifier
 // bundle can carry it (D30). The Stripe side stays in pass.ts, which re-exports this.
 
+/**
+ * The ledger kinds that need a pass held for the season when the physics says `pass.required` (spec 10.1): joining, filing a motion,
+ * voting, gathering, giving, building, contributing, withdrawing, and the two town actions. A move needs none once joined.
+ * The verifier's gate (verify.ts checkPassGate) and the server's (server.ts requirePass) guard exactly these; bin/pass-evidence.ts
+ * reads this list, so what counts as "used" in a refund is what the rules call pass-needing.
+ */
+export const PASS_NEEDING_KINDS: readonly string[] = ["world_joined", "motion_filed", "vote_cast", "gathered", "gave", "built", "contributed", "withdrew", "town_chest", "town_reinforced"];
+
 export interface PassGrant {
   agent: string;
   season: string;

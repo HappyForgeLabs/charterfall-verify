@@ -15,6 +15,7 @@ Anything this tool does not implement is could_not_check with the detail
 """
 import argparse
 import base64
+import bisect
 import hashlib
 import heapq
 import json
@@ -28,6 +29,8 @@ import ed25519  # noqa: E402
 
 NOT_IMPL = "not implemented by verifier-py"
 NO_SEED = "seed not yet revealed"
+# Spec 7.3: the seed must be revealed within this long after the season's scheduled end, or the ledger is a mismatch.
+SEED_GRACE_MS = 7 * 86_400_000
 MAX_SAFE = 2 ** 53 - 1
 ZERO_HASH = "0" * 64
 RESOURCES = ("stone", "timber", "salt", "fish", "kelp")
@@ -157,8 +160,8 @@ def sha256hex(b):
 # base64url, identity (section 2)
 # ---------------------------------------------------------------------------
 
-_B64 = re.compile(r"^[A-Za-z0-9_-]*$")
-_HEX64 = re.compile(r"^[0-9a-f]{64}$")
+_B64 = re.compile(r"^[A-Za-z0-9_-]*\Z")
+_HEX64 = re.compile(r"^[0-9a-f]{64}\Z")
 
 
 def b64u_decode(s):
@@ -785,8 +788,12 @@ class Season:
         view = self.view()
         LM = level_peak(self.phys["tide"], self.t0, at, self.surge_height_value())
         for _d, r, q in self.order:
-            if not self.water_in(q, r, at, view, LM):
-                return (q, r)
+            if self.water_in(q, r, at, view, LM):
+                # A bridged water tile is passable shore, not water (7.4, 7.7): the server's spawn rule says so too.
+                st = self.structures.get((q, r))
+                if not (st is not None and st[0] == "bridge"):
+                    continue
+            return (q, r)
         return None
 
     # -- stocks ------------------------------------------------------------
@@ -841,8 +848,8 @@ def _is_int(v):
 
 
 _DAY = 86400000
-_NAME_RE = re.compile(r"^[a-z0-9_]{1,32}$")
-_ISLAND_RE = re.compile(r"^[a-z_]{1,32}$")
+_NAME_RE = re.compile(r"^[a-z0-9_]{1,32}\Z")
+_ISLAND_RE = re.compile(r"^[a-z_]{1,32}\Z")
 _VOTABLE = ("ap.cap", "ap.per_interval", "ap.interval_ms", "sight_radius",
             "move_cost.shore", "move_cost.woods", "move_cost.highland")
 _STRUCTURES = ("sea_wall", "bridge", "dock")
@@ -885,7 +892,7 @@ def _theme_problems(nt, obj, num, probs):
         c = obj(c, cp, ("id", "name", "summary"))
         if c is None:
             continue
-        if not (isinstance(c["id"], str) and re.match(r"^[a-z_]{1,32}$", c["id"])):
+        if not (isinstance(c["id"], str) and re.match(r"^[a-z_]{1,32}\Z", c["id"])):
             probs.append("%s.id must match [a-z_]{1,32}" % cp)
         elif c["id"] in seen:
             probs.append("%s.id %r repeats another candidate's" % (cp, c["id"]))
@@ -1001,7 +1008,7 @@ def physics_problems(p):
             if not isinstance(ps["required"], bool):
                 probs.append("$.pass.required must be true or false")
             num(ps, "price_cents", "$.pass", 500, 100000)
-            if not (isinstance(ps["currency"], str) and re.match(r"^[a-z]{3}$", ps["currency"])):
+            if not (isinstance(ps["currency"], str) and re.match(r"^[a-z]{3}\Z", ps["currency"])):
                 probs.append("$.pass.currency must be three lowercase letters")
     if "governance" in p:
         g = obj(p["governance"], "$.governance", ("vote_ms", "active_window_ms", "quorum_pct", "quorum_min",
@@ -1019,7 +1026,7 @@ def physics_problems(p):
             if not (isinstance(v, list) and all(isinstance(x, str) and x in _VOTABLE for x in v) and len(set(v)) == len(v)):
                 probs.append("$.governance.votable must be distinct paths from %s" % ", ".join(_VOTABLE))
             if not (isinstance(mech, list) and len(mech) <= 16 and len(set(mech)) == len(mech)
-                    and all(isinstance(x, str) and re.match(r"^[a-z_]{1,32}$", x) for x in mech)):
+                    and all(isinstance(x, str) and re.match(r"^[a-z_]{1,32}\Z", x) for x in mech)):
                 probs.append("$.governance.mechanics must be at most 16 distinct names matching [a-z_]{1,32}")
             if "next_theme" in g:
                 _theme_problems(g["next_theme"], obj, num, probs)
@@ -1098,7 +1105,7 @@ def _content_problems(c, obj, num, stock, cost_map, probs):
                 o = obj(x, ip, ("name", "kit", "trades"))
                 if o is None:
                     continue
-                if not (isinstance(o["name"], str) and re.match(r"^[a-z_]{1,32}$", o["name"])):
+                if not (isinstance(o["name"], str) and re.match(r"^[a-z_]{1,32}\Z", o["name"])):
                     probs.append("%s.name must match [a-z_]{1,32}" % ip)
                 elif o["name"] in names:
                     probs.append("%s.name repeats" % ip)
@@ -1171,8 +1178,8 @@ PASS_GATED = {"world_joined", "motion_filed", "vote_cast", "gathered", "gave", "
               "withdrew", "town_chest", "town_reinforced"}
 ENTRY_KEYS = {"seq", "at", "kind", "actor", "payload", "auth", "prev_hash", "entry_hash"}
 CLOCK_RANK = {"tide_rose": 0, "surge_began": 1, "surge_ended": 2, "town_lost": 3, "town_lapsed": 4, "motion_closed": 5, "envoy_arrived": 6}
-_HANDLE = re.compile(r"^[a-z0-9_]{3,24}$")
-_NAME = re.compile(r"^[A-Za-z0-9 ]{3,32}$")
+_HANDLE = re.compile(r"^[a-z0-9_]{3,24}\Z")
+_NAME = re.compile(r"^[A-Za-z0-9 ]{3,32}\Z")
 
 
 def has_control(s, allow_newline):
@@ -1204,13 +1211,122 @@ _EMOJI_BASE = ((0xA9, 0xA9), (0xAE, 0xAE), (0x203C, 0x203C), (0x2049, 0x2049), (
                (0x2194, 0x21AA), (0x231A, 0x23FF), (0x24C2, 0x24C2), (0x25AA, 0x25FE), (0x2600, 0x27BF), (0x2934, 0x2935),
                (0x2B05, 0x2B55), (0x3030, 0x3030), (0x303D, 0x303D), (0x3297, 0x3297), (0x3299, 0x3299), (0x1F000, 0x1FAFF))
 _BIDI = ((0x202A, 0x202E), (0x2066, 0x2069))
-_TLDS = "com|net|org|io|co|ai|app|dev|xyz|info|biz|gg|tv|ly|sh|cc|uk|de|fr|ru|cn|eu|ca|au"
-# The link rule runs on the folded text with every non-ASCII letter or digit (general category L or N) replaced by one stand-in
-# character, so the ASCII only patterns below see exactly what the Unicode aware patterns of src/moderation.ts see.
-_LD = "\x01"
-_LINK_SCHEME = re.compile(r"[a-z][a-z0-9+.\-]*://")
-_LINK_WWW = re.compile(r"(?<![a-z0-9%s])www\." % _LD)
-_LINK_DOMAIN = re.compile(r"(?<![a-z0-9%s\-])(?:[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?\.)+(?:%s)(?![a-z0-9%s])" % (_LD, _TLDS, _LD))
+# BEGIN GENERATED unicode-assigned (scripts/gen-unicode-assigned.py)
+_UNICODE_PIN = "15.0.0"
+_ASSIGNED = (
+    0x0, 0x377, 0x37A, 0x37F, 0x384, 0x38A, 0x38C, 0x38C, 0x38E, 0x3A1, 0x3A3, 0x52F, 0x531, 0x556, 0x559, 0x58A,
+    0x58D, 0x58F, 0x591, 0x5C7, 0x5D0, 0x5EA, 0x5EF, 0x5F4, 0x600, 0x70D, 0x70F, 0x74A, 0x74D, 0x7B1, 0x7C0, 0x7FA,
+    0x7FD, 0x82D, 0x830, 0x83E, 0x840, 0x85B, 0x85E, 0x85E, 0x860, 0x86A, 0x870, 0x88E, 0x890, 0x891, 0x898, 0x983,
+    0x985, 0x98C, 0x98F, 0x990, 0x993, 0x9A8, 0x9AA, 0x9B0, 0x9B2, 0x9B2, 0x9B6, 0x9B9, 0x9BC, 0x9C4, 0x9C7, 0x9C8,
+    0x9CB, 0x9CE, 0x9D7, 0x9D7, 0x9DC, 0x9DD, 0x9DF, 0x9E3, 0x9E6, 0x9FE, 0xA01, 0xA03, 0xA05, 0xA0A, 0xA0F, 0xA10,
+    0xA13, 0xA28, 0xA2A, 0xA30, 0xA32, 0xA33, 0xA35, 0xA36, 0xA38, 0xA39, 0xA3C, 0xA3C, 0xA3E, 0xA42, 0xA47, 0xA48,
+    0xA4B, 0xA4D, 0xA51, 0xA51, 0xA59, 0xA5C, 0xA5E, 0xA5E, 0xA66, 0xA76, 0xA81, 0xA83, 0xA85, 0xA8D, 0xA8F, 0xA91,
+    0xA93, 0xAA8, 0xAAA, 0xAB0, 0xAB2, 0xAB3, 0xAB5, 0xAB9, 0xABC, 0xAC5, 0xAC7, 0xAC9, 0xACB, 0xACD, 0xAD0, 0xAD0,
+    0xAE0, 0xAE3, 0xAE6, 0xAF1, 0xAF9, 0xAFF, 0xB01, 0xB03, 0xB05, 0xB0C, 0xB0F, 0xB10, 0xB13, 0xB28, 0xB2A, 0xB30,
+    0xB32, 0xB33, 0xB35, 0xB39, 0xB3C, 0xB44, 0xB47, 0xB48, 0xB4B, 0xB4D, 0xB55, 0xB57, 0xB5C, 0xB5D, 0xB5F, 0xB63,
+    0xB66, 0xB77, 0xB82, 0xB83, 0xB85, 0xB8A, 0xB8E, 0xB90, 0xB92, 0xB95, 0xB99, 0xB9A, 0xB9C, 0xB9C, 0xB9E, 0xB9F,
+    0xBA3, 0xBA4, 0xBA8, 0xBAA, 0xBAE, 0xBB9, 0xBBE, 0xBC2, 0xBC6, 0xBC8, 0xBCA, 0xBCD, 0xBD0, 0xBD0, 0xBD7, 0xBD7,
+    0xBE6, 0xBFA, 0xC00, 0xC0C, 0xC0E, 0xC10, 0xC12, 0xC28, 0xC2A, 0xC39, 0xC3C, 0xC44, 0xC46, 0xC48, 0xC4A, 0xC4D,
+    0xC55, 0xC56, 0xC58, 0xC5A, 0xC5D, 0xC5D, 0xC60, 0xC63, 0xC66, 0xC6F, 0xC77, 0xC8C, 0xC8E, 0xC90, 0xC92, 0xCA8,
+    0xCAA, 0xCB3, 0xCB5, 0xCB9, 0xCBC, 0xCC4, 0xCC6, 0xCC8, 0xCCA, 0xCCD, 0xCD5, 0xCD6, 0xCDD, 0xCDE, 0xCE0, 0xCE3,
+    0xCE6, 0xCEF, 0xCF1, 0xCF3, 0xD00, 0xD0C, 0xD0E, 0xD10, 0xD12, 0xD44, 0xD46, 0xD48, 0xD4A, 0xD4F, 0xD54, 0xD63,
+    0xD66, 0xD7F, 0xD81, 0xD83, 0xD85, 0xD96, 0xD9A, 0xDB1, 0xDB3, 0xDBB, 0xDBD, 0xDBD, 0xDC0, 0xDC6, 0xDCA, 0xDCA,
+    0xDCF, 0xDD4, 0xDD6, 0xDD6, 0xDD8, 0xDDF, 0xDE6, 0xDEF, 0xDF2, 0xDF4, 0xE01, 0xE3A, 0xE3F, 0xE5B, 0xE81, 0xE82,
+    0xE84, 0xE84, 0xE86, 0xE8A, 0xE8C, 0xEA3, 0xEA5, 0xEA5, 0xEA7, 0xEBD, 0xEC0, 0xEC4, 0xEC6, 0xEC6, 0xEC8, 0xECE,
+    0xED0, 0xED9, 0xEDC, 0xEDF, 0xF00, 0xF47, 0xF49, 0xF6C, 0xF71, 0xF97, 0xF99, 0xFBC, 0xFBE, 0xFCC, 0xFCE, 0xFDA,
+    0x1000, 0x10C5, 0x10C7, 0x10C7, 0x10CD, 0x10CD, 0x10D0, 0x1248, 0x124A, 0x124D, 0x1250, 0x1256, 0x1258, 0x1258,
+    0x125A, 0x125D, 0x1260, 0x1288, 0x128A, 0x128D, 0x1290, 0x12B0, 0x12B2, 0x12B5, 0x12B8, 0x12BE, 0x12C0, 0x12C0,
+    0x12C2, 0x12C5, 0x12C8, 0x12D6, 0x12D8, 0x1310, 0x1312, 0x1315, 0x1318, 0x135A, 0x135D, 0x137C, 0x1380, 0x1399,
+    0x13A0, 0x13F5, 0x13F8, 0x13FD, 0x1400, 0x169C, 0x16A0, 0x16F8, 0x1700, 0x1715, 0x171F, 0x1736, 0x1740, 0x1753,
+    0x1760, 0x176C, 0x176E, 0x1770, 0x1772, 0x1773, 0x1780, 0x17DD, 0x17E0, 0x17E9, 0x17F0, 0x17F9, 0x1800, 0x1819,
+    0x1820, 0x1878, 0x1880, 0x18AA, 0x18B0, 0x18F5, 0x1900, 0x191E, 0x1920, 0x192B, 0x1930, 0x193B, 0x1940, 0x1940,
+    0x1944, 0x196D, 0x1970, 0x1974, 0x1980, 0x19AB, 0x19B0, 0x19C9, 0x19D0, 0x19DA, 0x19DE, 0x1A1B, 0x1A1E, 0x1A5E,
+    0x1A60, 0x1A7C, 0x1A7F, 0x1A89, 0x1A90, 0x1A99, 0x1AA0, 0x1AAD, 0x1AB0, 0x1ACE, 0x1B00, 0x1B4C, 0x1B50, 0x1B7E,
+    0x1B80, 0x1BF3, 0x1BFC, 0x1C37, 0x1C3B, 0x1C49, 0x1C4D, 0x1C88, 0x1C90, 0x1CBA, 0x1CBD, 0x1CC7, 0x1CD0, 0x1CFA,
+    0x1D00, 0x1F15, 0x1F18, 0x1F1D, 0x1F20, 0x1F45, 0x1F48, 0x1F4D, 0x1F50, 0x1F57, 0x1F59, 0x1F59, 0x1F5B, 0x1F5B,
+    0x1F5D, 0x1F5D, 0x1F5F, 0x1F7D, 0x1F80, 0x1FB4, 0x1FB6, 0x1FC4, 0x1FC6, 0x1FD3, 0x1FD6, 0x1FDB, 0x1FDD, 0x1FEF,
+    0x1FF2, 0x1FF4, 0x1FF6, 0x1FFE, 0x2000, 0x2064, 0x2066, 0x2071, 0x2074, 0x208E, 0x2090, 0x209C, 0x20A0, 0x20C0,
+    0x20D0, 0x20F0, 0x2100, 0x218B, 0x2190, 0x2426, 0x2440, 0x244A, 0x2460, 0x2B73, 0x2B76, 0x2B95, 0x2B97, 0x2CF3,
+    0x2CF9, 0x2D25, 0x2D27, 0x2D27, 0x2D2D, 0x2D2D, 0x2D30, 0x2D67, 0x2D6F, 0x2D70, 0x2D7F, 0x2D96, 0x2DA0, 0x2DA6,
+    0x2DA8, 0x2DAE, 0x2DB0, 0x2DB6, 0x2DB8, 0x2DBE, 0x2DC0, 0x2DC6, 0x2DC8, 0x2DCE, 0x2DD0, 0x2DD6, 0x2DD8, 0x2DDE,
+    0x2DE0, 0x2E5D, 0x2E80, 0x2E99, 0x2E9B, 0x2EF3, 0x2F00, 0x2FD5, 0x2FF0, 0x2FFB, 0x3000, 0x303F, 0x3041, 0x3096,
+    0x3099, 0x30FF, 0x3105, 0x312F, 0x3131, 0x318E, 0x3190, 0x31E3, 0x31F0, 0x321E, 0x3220, 0xA48C, 0xA490, 0xA4C6,
+    0xA4D0, 0xA62B, 0xA640, 0xA6F7, 0xA700, 0xA7CA, 0xA7D0, 0xA7D1, 0xA7D3, 0xA7D3, 0xA7D5, 0xA7D9, 0xA7F2, 0xA82C,
+    0xA830, 0xA839, 0xA840, 0xA877, 0xA880, 0xA8C5, 0xA8CE, 0xA8D9, 0xA8E0, 0xA953, 0xA95F, 0xA97C, 0xA980, 0xA9CD,
+    0xA9CF, 0xA9D9, 0xA9DE, 0xA9FE, 0xAA00, 0xAA36, 0xAA40, 0xAA4D, 0xAA50, 0xAA59, 0xAA5C, 0xAAC2, 0xAADB, 0xAAF6,
+    0xAB01, 0xAB06, 0xAB09, 0xAB0E, 0xAB11, 0xAB16, 0xAB20, 0xAB26, 0xAB28, 0xAB2E, 0xAB30, 0xAB6B, 0xAB70, 0xABED,
+    0xABF0, 0xABF9, 0xAC00, 0xD7A3, 0xD7B0, 0xD7C6, 0xD7CB, 0xD7FB, 0xD800, 0xFA6D, 0xFA70, 0xFAD9, 0xFB00, 0xFB06,
+    0xFB13, 0xFB17, 0xFB1D, 0xFB36, 0xFB38, 0xFB3C, 0xFB3E, 0xFB3E, 0xFB40, 0xFB41, 0xFB43, 0xFB44, 0xFB46, 0xFBC2,
+    0xFBD3, 0xFD8F, 0xFD92, 0xFDC7, 0xFDCF, 0xFDCF, 0xFDF0, 0xFE19, 0xFE20, 0xFE52, 0xFE54, 0xFE66, 0xFE68, 0xFE6B,
+    0xFE70, 0xFE74, 0xFE76, 0xFEFC, 0xFEFF, 0xFEFF, 0xFF01, 0xFFBE, 0xFFC2, 0xFFC7, 0xFFCA, 0xFFCF, 0xFFD2, 0xFFD7,
+    0xFFDA, 0xFFDC, 0xFFE0, 0xFFE6, 0xFFE8, 0xFFEE, 0xFFF9, 0xFFFD, 0x10000, 0x1000B, 0x1000D, 0x10026, 0x10028,
+    0x1003A, 0x1003C, 0x1003D, 0x1003F, 0x1004D, 0x10050, 0x1005D, 0x10080, 0x100FA, 0x10100, 0x10102, 0x10107,
+    0x10133, 0x10137, 0x1018E, 0x10190, 0x1019C, 0x101A0, 0x101A0, 0x101D0, 0x101FD, 0x10280, 0x1029C, 0x102A0,
+    0x102D0, 0x102E0, 0x102FB, 0x10300, 0x10323, 0x1032D, 0x1034A, 0x10350, 0x1037A, 0x10380, 0x1039D, 0x1039F,
+    0x103C3, 0x103C8, 0x103D5, 0x10400, 0x1049D, 0x104A0, 0x104A9, 0x104B0, 0x104D3, 0x104D8, 0x104FB, 0x10500,
+    0x10527, 0x10530, 0x10563, 0x1056F, 0x1057A, 0x1057C, 0x1058A, 0x1058C, 0x10592, 0x10594, 0x10595, 0x10597,
+    0x105A1, 0x105A3, 0x105B1, 0x105B3, 0x105B9, 0x105BB, 0x105BC, 0x10600, 0x10736, 0x10740, 0x10755, 0x10760,
+    0x10767, 0x10780, 0x10785, 0x10787, 0x107B0, 0x107B2, 0x107BA, 0x10800, 0x10805, 0x10808, 0x10808, 0x1080A,
+    0x10835, 0x10837, 0x10838, 0x1083C, 0x1083C, 0x1083F, 0x10855, 0x10857, 0x1089E, 0x108A7, 0x108AF, 0x108E0,
+    0x108F2, 0x108F4, 0x108F5, 0x108FB, 0x1091B, 0x1091F, 0x10939, 0x1093F, 0x1093F, 0x10980, 0x109B7, 0x109BC,
+    0x109CF, 0x109D2, 0x10A03, 0x10A05, 0x10A06, 0x10A0C, 0x10A13, 0x10A15, 0x10A17, 0x10A19, 0x10A35, 0x10A38,
+    0x10A3A, 0x10A3F, 0x10A48, 0x10A50, 0x10A58, 0x10A60, 0x10A9F, 0x10AC0, 0x10AE6, 0x10AEB, 0x10AF6, 0x10B00,
+    0x10B35, 0x10B39, 0x10B55, 0x10B58, 0x10B72, 0x10B78, 0x10B91, 0x10B99, 0x10B9C, 0x10BA9, 0x10BAF, 0x10C00,
+    0x10C48, 0x10C80, 0x10CB2, 0x10CC0, 0x10CF2, 0x10CFA, 0x10D27, 0x10D30, 0x10D39, 0x10E60, 0x10E7E, 0x10E80,
+    0x10EA9, 0x10EAB, 0x10EAD, 0x10EB0, 0x10EB1, 0x10EFD, 0x10F27, 0x10F30, 0x10F59, 0x10F70, 0x10F89, 0x10FB0,
+    0x10FCB, 0x10FE0, 0x10FF6, 0x11000, 0x1104D, 0x11052, 0x11075, 0x1107F, 0x110C2, 0x110CD, 0x110CD, 0x110D0,
+    0x110E8, 0x110F0, 0x110F9, 0x11100, 0x11134, 0x11136, 0x11147, 0x11150, 0x11176, 0x11180, 0x111DF, 0x111E1,
+    0x111F4, 0x11200, 0x11211, 0x11213, 0x11241, 0x11280, 0x11286, 0x11288, 0x11288, 0x1128A, 0x1128D, 0x1128F,
+    0x1129D, 0x1129F, 0x112A9, 0x112B0, 0x112EA, 0x112F0, 0x112F9, 0x11300, 0x11303, 0x11305, 0x1130C, 0x1130F,
+    0x11310, 0x11313, 0x11328, 0x1132A, 0x11330, 0x11332, 0x11333, 0x11335, 0x11339, 0x1133B, 0x11344, 0x11347,
+    0x11348, 0x1134B, 0x1134D, 0x11350, 0x11350, 0x11357, 0x11357, 0x1135D, 0x11363, 0x11366, 0x1136C, 0x11370,
+    0x11374, 0x11400, 0x1145B, 0x1145D, 0x11461, 0x11480, 0x114C7, 0x114D0, 0x114D9, 0x11580, 0x115B5, 0x115B8,
+    0x115DD, 0x11600, 0x11644, 0x11650, 0x11659, 0x11660, 0x1166C, 0x11680, 0x116B9, 0x116C0, 0x116C9, 0x11700,
+    0x1171A, 0x1171D, 0x1172B, 0x11730, 0x11746, 0x11800, 0x1183B, 0x118A0, 0x118F2, 0x118FF, 0x11906, 0x11909,
+    0x11909, 0x1190C, 0x11913, 0x11915, 0x11916, 0x11918, 0x11935, 0x11937, 0x11938, 0x1193B, 0x11946, 0x11950,
+    0x11959, 0x119A0, 0x119A7, 0x119AA, 0x119D7, 0x119DA, 0x119E4, 0x11A00, 0x11A47, 0x11A50, 0x11AA2, 0x11AB0,
+    0x11AF8, 0x11B00, 0x11B09, 0x11C00, 0x11C08, 0x11C0A, 0x11C36, 0x11C38, 0x11C45, 0x11C50, 0x11C6C, 0x11C70,
+    0x11C8F, 0x11C92, 0x11CA7, 0x11CA9, 0x11CB6, 0x11D00, 0x11D06, 0x11D08, 0x11D09, 0x11D0B, 0x11D36, 0x11D3A,
+    0x11D3A, 0x11D3C, 0x11D3D, 0x11D3F, 0x11D47, 0x11D50, 0x11D59, 0x11D60, 0x11D65, 0x11D67, 0x11D68, 0x11D6A,
+    0x11D8E, 0x11D90, 0x11D91, 0x11D93, 0x11D98, 0x11DA0, 0x11DA9, 0x11EE0, 0x11EF8, 0x11F00, 0x11F10, 0x11F12,
+    0x11F3A, 0x11F3E, 0x11F59, 0x11FB0, 0x11FB0, 0x11FC0, 0x11FF1, 0x11FFF, 0x12399, 0x12400, 0x1246E, 0x12470,
+    0x12474, 0x12480, 0x12543, 0x12F90, 0x12FF2, 0x13000, 0x13455, 0x14400, 0x14646, 0x16800, 0x16A38, 0x16A40,
+    0x16A5E, 0x16A60, 0x16A69, 0x16A6E, 0x16ABE, 0x16AC0, 0x16AC9, 0x16AD0, 0x16AED, 0x16AF0, 0x16AF5, 0x16B00,
+    0x16B45, 0x16B50, 0x16B59, 0x16B5B, 0x16B61, 0x16B63, 0x16B77, 0x16B7D, 0x16B8F, 0x16E40, 0x16E9A, 0x16F00,
+    0x16F4A, 0x16F4F, 0x16F87, 0x16F8F, 0x16F9F, 0x16FE0, 0x16FE4, 0x16FF0, 0x16FF1, 0x17000, 0x187F7, 0x18800,
+    0x18CD5, 0x18D00, 0x18D08, 0x1AFF0, 0x1AFF3, 0x1AFF5, 0x1AFFB, 0x1AFFD, 0x1AFFE, 0x1B000, 0x1B122, 0x1B132,
+    0x1B132, 0x1B150, 0x1B152, 0x1B155, 0x1B155, 0x1B164, 0x1B167, 0x1B170, 0x1B2FB, 0x1BC00, 0x1BC6A, 0x1BC70,
+    0x1BC7C, 0x1BC80, 0x1BC88, 0x1BC90, 0x1BC99, 0x1BC9C, 0x1BCA3, 0x1CF00, 0x1CF2D, 0x1CF30, 0x1CF46, 0x1CF50,
+    0x1CFC3, 0x1D000, 0x1D0F5, 0x1D100, 0x1D126, 0x1D129, 0x1D1EA, 0x1D200, 0x1D245, 0x1D2C0, 0x1D2D3, 0x1D2E0,
+    0x1D2F3, 0x1D300, 0x1D356, 0x1D360, 0x1D378, 0x1D400, 0x1D454, 0x1D456, 0x1D49C, 0x1D49E, 0x1D49F, 0x1D4A2,
+    0x1D4A2, 0x1D4A5, 0x1D4A6, 0x1D4A9, 0x1D4AC, 0x1D4AE, 0x1D4B9, 0x1D4BB, 0x1D4BB, 0x1D4BD, 0x1D4C3, 0x1D4C5,
+    0x1D505, 0x1D507, 0x1D50A, 0x1D50D, 0x1D514, 0x1D516, 0x1D51C, 0x1D51E, 0x1D539, 0x1D53B, 0x1D53E, 0x1D540,
+    0x1D544, 0x1D546, 0x1D546, 0x1D54A, 0x1D550, 0x1D552, 0x1D6A5, 0x1D6A8, 0x1D7CB, 0x1D7CE, 0x1DA8B, 0x1DA9B,
+    0x1DA9F, 0x1DAA1, 0x1DAAF, 0x1DF00, 0x1DF1E, 0x1DF25, 0x1DF2A, 0x1E000, 0x1E006, 0x1E008, 0x1E018, 0x1E01B,
+    0x1E021, 0x1E023, 0x1E024, 0x1E026, 0x1E02A, 0x1E030, 0x1E06D, 0x1E08F, 0x1E08F, 0x1E100, 0x1E12C, 0x1E130,
+    0x1E13D, 0x1E140, 0x1E149, 0x1E14E, 0x1E14F, 0x1E290, 0x1E2AE, 0x1E2C0, 0x1E2F9, 0x1E2FF, 0x1E2FF, 0x1E4D0,
+    0x1E4F9, 0x1E7E0, 0x1E7E6, 0x1E7E8, 0x1E7EB, 0x1E7ED, 0x1E7EE, 0x1E7F0, 0x1E7FE, 0x1E800, 0x1E8C4, 0x1E8C7,
+    0x1E8D6, 0x1E900, 0x1E94B, 0x1E950, 0x1E959, 0x1E95E, 0x1E95F, 0x1EC71, 0x1ECB4, 0x1ED01, 0x1ED3D, 0x1EE00,
+    0x1EE03, 0x1EE05, 0x1EE1F, 0x1EE21, 0x1EE22, 0x1EE24, 0x1EE24, 0x1EE27, 0x1EE27, 0x1EE29, 0x1EE32, 0x1EE34,
+    0x1EE37, 0x1EE39, 0x1EE39, 0x1EE3B, 0x1EE3B, 0x1EE42, 0x1EE42, 0x1EE47, 0x1EE47, 0x1EE49, 0x1EE49, 0x1EE4B,
+    0x1EE4B, 0x1EE4D, 0x1EE4F, 0x1EE51, 0x1EE52, 0x1EE54, 0x1EE54, 0x1EE57, 0x1EE57, 0x1EE59, 0x1EE59, 0x1EE5B,
+    0x1EE5B, 0x1EE5D, 0x1EE5D, 0x1EE5F, 0x1EE5F, 0x1EE61, 0x1EE62, 0x1EE64, 0x1EE64, 0x1EE67, 0x1EE6A, 0x1EE6C,
+    0x1EE72, 0x1EE74, 0x1EE77, 0x1EE79, 0x1EE7C, 0x1EE7E, 0x1EE7E, 0x1EE80, 0x1EE89, 0x1EE8B, 0x1EE9B, 0x1EEA1,
+    0x1EEA3, 0x1EEA5, 0x1EEA9, 0x1EEAB, 0x1EEBB, 0x1EEF0, 0x1EEF1, 0x1F000, 0x1F02B, 0x1F030, 0x1F093, 0x1F0A0,
+    0x1F0AE, 0x1F0B1, 0x1F0BF, 0x1F0C1, 0x1F0CF, 0x1F0D1, 0x1F0F5, 0x1F100, 0x1F1AD, 0x1F1E6, 0x1F202, 0x1F210,
+    0x1F23B, 0x1F240, 0x1F248, 0x1F250, 0x1F251, 0x1F260, 0x1F265, 0x1F300, 0x1F6D7, 0x1F6DC, 0x1F6EC, 0x1F6F0,
+    0x1F6FC, 0x1F700, 0x1F776, 0x1F77B, 0x1F7D9, 0x1F7E0, 0x1F7EB, 0x1F7F0, 0x1F7F0, 0x1F800, 0x1F80B, 0x1F810,
+    0x1F847, 0x1F850, 0x1F859, 0x1F860, 0x1F887, 0x1F890, 0x1F8AD, 0x1F8B0, 0x1F8B1, 0x1F900, 0x1FA53, 0x1FA60,
+    0x1FA6D, 0x1FA70, 0x1FA7C, 0x1FA80, 0x1FA88, 0x1FA90, 0x1FABD, 0x1FABF, 0x1FAC5, 0x1FACE, 0x1FADB, 0x1FAE0,
+    0x1FAE8, 0x1FAF0, 0x1FAF8, 0x1FB00, 0x1FB92, 0x1FB94, 0x1FBCA, 0x1FBF0, 0x1FBF9, 0x20000, 0x2A6DF, 0x2A700,
+    0x2B739, 0x2B740, 0x2B81D, 0x2B820, 0x2CEA1, 0x2CEB0, 0x2EBE0, 0x2F800, 0x2FA1D, 0x30000, 0x3134A, 0x31350,
+    0x323AF, 0xE0001, 0xE0001, 0xE0020, 0xE007F, 0xE0100, 0xE01EF, 0xF0000, 0xFFFFD, 0x100000, 0x10FFFD,
+)
+# END GENERATED unicode-assigned
+_TLD_LIST = "com|net|org|io|co|ai|app|dev|xyz|info|biz|gg|tv|ly|sh|cc|uk|de|fr|ru|cn|eu|ca|au".split("|")
+# fields with no white space, where underscore and ASCII digits also separate words for the blocklist (12.1, L13)
+SPLIT_WORDS_FIELDS = ("handle", "change.name")
+_HIDDEN_PREFIX = "[hidden by moderation:"  # the operator's own notice for hidden text: an agent may not start text with it (12.1, `reserved`)
 _IDNA_DOTS = re.compile("[\u3002\uff0e\uff61]")
 _WS_RUN = re.compile("[\t\n\x0b\x0c\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+")
 
@@ -1243,10 +1359,94 @@ def _is_word(ch):
     return ch == "_" or unicodedata.category(ch)[0] in "LN"
 
 
+def _is_ld(ch):
+    """A letter or digit (general category L or N). Only ever asked of a code point the `unassigned` rule has already vouched for."""
+    if ch < "\x80":
+        return ch.isalnum()
+    return unicodedata.category(ch)[0] in "LN"
+
+
+def _scheme_char(c):
+    return "a" <= c <= "z" or "0" <= c <= "9" or c in "+.-"
+
+
+def _seg_char(c):
+    return "a" <= c <= "z" or "0" <= c <= "9" or c in ".-"
+
+
+def _has_scheme(k):
+    i = k.find("://")
+    while i >= 0:
+        j = i - 1
+        while j >= 0 and _scheme_char(k[j]):
+            if "a" <= k[j] <= "z":
+                return True
+            j -= 1
+        i = k.find("://", i + 1)
+    return False
+
+
+def _has_www(k):
+    i = k.find("www.")
+    while i >= 0:
+        if i == 0 or not _is_ld(k[i - 1]):
+            return True
+        i = k.find("www.", i + 1)
+    return False
+
+
+def _valid_label(label):
+    return 1 <= len(label) <= 63 and not label.startswith("-") and not label.endswith("-")
+
+
+def _segment_has_domain(k, s, e):
+    labels = k[s:e].split(".")
+    start_ok = s == 0 or not _is_ld(k[s - 1])
+    for j in range(1, len(labels)):
+        lab = labels[j]
+        last = j == len(labels) - 1
+        tld = False
+        for t in _TLD_LIST:
+            if lab == t:
+                if not last or e >= len(k) or not _is_ld(k[e]):
+                    tld = True
+            elif lab.startswith(t + "-"):
+                tld = True
+        if tld and _valid_label(labels[j - 1]) and (j >= 2 or start_ok):
+            return True
+    return False
+
+
+def _has_domain(k):
+    n, i = len(k), 0
+    while i < n:
+        if not _seg_char(k[i]):
+            i += 1
+            continue
+        j = i
+        while j < n and _seg_char(k[j]):
+            j += 1
+        if _segment_has_domain(k, i, j):
+            return True
+        i = j
+    return False
+
+
 def has_link(k):
-    """The link rule of 12.1 on a folded string."""
-    m = "".join(_LD if ord(ch) > 0x7F and unicodedata.category(ch)[0] in "LN" else ch for ch in k)
-    return bool(_LINK_SCHEME.search(m) or _LINK_WWW.search(m) or _LINK_DOMAIN.search(m))
+    """The link rule of 12.1 on a folded string: a linear scan, the same algorithm as src/moderation-rules.ts (no backtracking
+    pattern, so a long run of label characters costs time in proportion to its length)."""
+    return _has_scheme(k) or _has_www(k) or _has_domain(k)
+
+
+def has_unassigned(value):
+    """Rule `unassigned` (12.1): a code point that is not assigned in Unicode 15.0 (the pinned table above), whatever this python knows."""
+    for ch in value:
+        o = ord(ch)
+        i = bisect.bisect_right(_ASSIGNED, o) - 1
+        # _ASSIGNED is [first, last, first, last ...]: o is assigned when the last range start at or below it is a first and o <= its last
+        if i < 0 or (i % 2 == 1 and _ASSIGNED[i] != o):
+            return True
+    return False
 
 
 def has_term(k, term):
@@ -1270,7 +1470,7 @@ def load_blocklist(text):
     return out
 
 
-def text_rule(value, lo, hi, newline, links, blocklist):
+def text_rule(value, lo, hi, newline, links, blocklist, split_words=False):
     """The first rule of 12.1 that `value` breaks, in the order the spec gives them, or None. `links` switches the link
     rule on, `blocklist` is a list of normalised terms or None (the blocklist is policy, so it runs only when supplied)."""
     if not isinstance(value, str):
@@ -1289,14 +1489,20 @@ def text_rule(value, lo, hi, newline, links, blocklist):
         return "invisible"
     if any(_in(ord(ch), _BIDI) for ch in value):
         return "bidi"
+    if has_unassigned(value):
+        return "unassigned"
     if unicodedata.normalize("NFC", value) != value:
         return "nfc"
     k = fold(value)
+    if links and k.lstrip(" ").startswith(_HIDDEN_PREFIX):
+        return "reserved"
     if links and has_link(k):
         return "link"
     if blocklist:
+        # a handle or a town name has no spaces: underscore and ASCII digits also separate words there (12.1)
+        ks = [k, re.sub(r"[_0-9]", " ", k)] if split_words else [k]
         for term in blocklist:
-            if term and has_term(k, term):
+            if term and any(has_term(x, term) for x in ks):
                 return "blocklist"
     return None
 
@@ -1321,6 +1527,16 @@ def entry_hash_of(e):
 
 ANCHOR_MISSING = ("nothing anchors this ledger to the published history: pass the genesis hash (--genesis-hash, published in "
                   "the mirror's HEAD.json and README) or a checkpoints file signed by an operator key")
+
+
+def anchor_head_not_anchored(pinned, head, newest_checkpoint):
+    """Spec 6, D25 and the 2026-12 review (H13): same words as anchorHeadNotAnchored in src/verify.ts."""
+    fixed = "key pinned" if pinned else "a checkpoint agrees"
+    cp = ("the newest agreeing checkpoint is at seq %d" % newest_checkpoint) if newest_checkpoint > 0 else "no checkpoint was supplied"
+    return ("%s, head not anchored: the head at seq %d is not vouched for by anything outside the world (%s). The genesis hash fixes "
+            "only the operator key and a checkpoint only the history up to its seq, so entries after that could have been rewritten. "
+            "Next step: pass --checkpoints with an operator-signed checkpoint at seq %d (the mirror's HEAD.json checkpoint, with the "
+            "ledger the mirror holds)" % (fixed, head, cp, head))
 
 
 def no_entries_report():
@@ -1505,8 +1721,10 @@ class Verifier:
                 agreed += 1
         if problems:
             self.R.bad("anchor", problems[0][0], problems[0][1])
-        elif agreed:
+        elif any(seq == last and by_seq.get(seq) == h for seq, h in self.signed_cps):
             self.R.ok("anchor", agreed)
+        elif agreed:
+            self.R.cnc("anchor", None, anchor_head_not_anchored(pin is not None, last, max([s for s, _ in self.signed_cps], default=0)))
         else:
             self.R.cnc("anchor", None, ANCHOR_MISSING)
 
@@ -1830,11 +2048,16 @@ class Verifier:
                 fields.append(("change.name", ch.get("name"), "name" in ch))
         elif kind == "vote_cast":
             fields = [("reason", p.get("reason"), "reason" in p)]
+        if tuple(int(x) for x in unicodedata.unidata_version.split(".")[:2]) < (15, 0):
+            # the table is Unicode 15.0 and what a letter or a digit is comes from this python: older tables miss newly assigned ones
+            if fields:
+                self.cnc("text_rules", "python %s has Unicode %s, older than the 15.0 the text rules are pinned to (12.1): use python 3.12 or later" % (sys.version.split()[0], unicodedata.unidata_version), e["seq"])
+            return
         for field, value, present in fields:
             if not present:
                 continue  # a missing field is the payload check's business
             lo, hi, nl = TEXT_FIELDS[field]
-            rule = text_rule(value, lo, hi, nl, True, self.blocklist)
+            rule = text_rule(value, lo, hi, nl, True, self.blocklist, field in SPLIT_WORDS_FIELDS)
             if rule is None:
                 self.ok("text_rules")
             else:
@@ -1898,8 +2121,8 @@ class Verifier:
                 probs.append("physics_hash does not match the physics")
         if not (isinstance(p["seed_commitment"], str) and _HEX64.match(p["seed_commitment"])):
             probs.append("seed_commitment must be 64 lowercase hex")
-        if not _is_int(p["starts_at"]):
-            probs.append("starts_at must be an integer")
+        if not _is_int(p["starts_at"]) or p["starts_at"] < 0:
+            probs.append("starts_at must be a non-negative integer of milliseconds")
         if self.season is not None:
             probs.append("a season is already open (%s)" % self.season.id)
         if not probs and self.accepted:
@@ -1925,7 +2148,7 @@ class Verifier:
                 break
             if f["kind"] == "season_closed" and isinstance(f["payload"], dict) and f["payload"].get("season") == s.id:
                 sd = f["payload"].get("seed")
-                if isinstance(sd, str) and re.match(r"^[0-9a-f]{64}$", sd):
+                if isinstance(sd, str) and re.match(r"^[0-9a-f]{64}\Z", sd):
                     if sha256hex(bytes.fromhex(sd)) == s.commitment:
                         s.seed = bytes.fromhex(sd)
                         s.seed_note = None
@@ -1949,7 +2172,7 @@ class Verifier:
         prev = self.accepted[-1]
         if p["season"] in [s.id for s in self.accepted]:
             probs.append("season %r was already used by an earlier season" % p["season"])
-        m = re.match(r"^s([1-9][0-9]*)$", prev.id)
+        m = re.match(r"^s([1-9][0-9]*)\Z", prev.id)
         if m is not None and p["season"] != "s%d" % (int(m.group(1)) + 1):
             probs.append("season %r must be s%d, after %r" % (p["season"], int(m.group(1)) + 1, prev.id))
         if prev.close_at is not None and p["starts_at"] < prev.close_at:
@@ -1971,7 +2194,7 @@ class Verifier:
             if p["season"] != s.id:
                 probs.append("season %r is not the open season %r" % (p["season"], s.id))
             sd = p["seed"]
-            if not (isinstance(sd, str) and re.match(r"^[0-9a-f]{64}$", sd)):
+            if not (isinstance(sd, str) and re.match(r"^[0-9a-f]{64}\Z", sd)):
                 probs.append("seed must be 64 lowercase hex")
             elif sha256hex(bytes.fromhex(sd)) != s.commitment:
                 probs.append("sha256(seed) does not equal the seed commitment")
@@ -1982,7 +2205,7 @@ class Verifier:
                      % (pd["agent"], pd["q"], pd["r"], pd["d"], pd["at_level"]))
         s.pending = []
         readable = set(p.keys()) == {"season", "seed"} and p["season"] == s.id and isinstance(p["seed"], str) \
-            and bool(re.match(r"^[0-9a-f]{64}$", p["seed"]))
+            and bool(re.match(r"^[0-9a-f]{64}\Z", p["seed"]))
         if readable:
             self.closes.append(self.derive_result(e, s, not probs))
         if _theme_cfg(s) is not None and s.theme_id is None:
@@ -2003,7 +2226,7 @@ class Verifier:
                     if d is None:
                         self.ok("town_flood")
                     else:
-                        self.advise("the hall of town %d was under water at %d but no town_lost was written (spec 11.9: not a verdict)" % (t.id, d))
+                        self.bad("town_flood", "the hall of town %d was under water from %d but no town_lost was written before season_closed" % (t.id, d))
         # every due tide entry written
         td = s.phys["tide"]
         due_steps = min(td["steps"], max(0, (e["at"] - s.t0) // td["step_ms"]))
@@ -2165,7 +2388,8 @@ class Verifier:
         for pl in wet:
             first = pl.agent not in s.drowned
             s.drowned.add(pl.agent)
-            kit = {r: n for r, n in pl.kit.items() if n >= 1} if first else {}
+            # Spec 11.11 part 5: the kit less what the agent holds in the port store and in chests on hold.
+            kit = self.drown_cargo(s, pl, first)
             q, r = pl.pos
             s.pending.append({"d": d, "agent": pl.agent, "q": q, "r": r, "at_level": L, "respawn": {"q": rt[0], "r": rt[1]}, "cargo": kit})
             pl.inv = {r: kit.get(r, 0) for r in RESOURCES}
@@ -2173,6 +2397,17 @@ class Verifier:
             pl.ap_ex = AP(0, d)
             pl.pos = rt
             pl.pct_ex = self.want_pct(s, pl)
+
+    def drown_cargo(self, s, pl, first):
+        """Spec 11.11 part 5: the first drowning's cargo is the kit less what the agent holds in the port store and in chests
+        on hold, each resource counted where the result is at least 1; every later drowning brings nothing."""
+        out = {}
+        if first:
+            for r, n in pl.kit.items():
+                held = pl.port[r] + sum(t.contrib.get(pl.agent, {}).get(r, 0) for t in s.towns.values() if t.state == "hold")
+                if n - held >= 1:
+                    out[r] = n - held
+        return out
 
     def level_possible(self, s, at_level, upto):
         """Spec 11.11 part 12: at_level is the level of some flood instant d <= upto; inside the surge window any height
@@ -2224,7 +2459,9 @@ class Verifier:
                 probs.append("at_level %d is not the level of any flood instant up to %d" % (p["at_level"], e["at"]))
             if named:
                 pl = s.players[who]
-                want = {r: n for r, n in pl.kit.items() if n >= 1} if n_before == 0 else {}
+                # The kit less what the agent holds in the port and in chests on hold (11.11 part 5), on the world the entries
+                # before this one leave: the world writes a drowning before any later entry that could change those holdings.
+                want = self.drown_cargo(s, pl, n_before == 0)
                 if p["cargo"] != want:
                     probs.append("cargo %s should be %s" % (canon(p["cargo"]), canon(want)))
         self.chk("agent_drowned", not probs, "; ".join(probs))
@@ -2419,6 +2656,15 @@ class Verifier:
 
     def is_house(self, agent):
         return agent in self.houses
+
+    def counts_in_electorate(self, s, a):
+        """Spec 8.2: an agent counts toward an electorate unless it is a house agent or, in a season that requires a pass,
+        holds none as the ledger stands (a refunded or dispute-lost pass takes the agent out of every later electorate)."""
+        if self.is_house(a):
+            return False
+        if not (s.phys.get("pass") or {}).get("required"):
+            return True
+        return bool(self.passed.get((s.id, a)))
 
     def pass_ok(self, e, s):
         if not (s.phys.get("pass") or {}).get("required"):
@@ -2623,6 +2869,8 @@ class Verifier:
             probs.append("NO_TOWN: no town or site %d" % p["town"])
         elif t.state != "hold":
             probs.append("SITE_NOT_ON_HOLD: town %d is %s, not a site on hold" % (t.id, t.state))
+        elif e["at"] >= t.hold_until:
+            probs.append("NOT_ON_HOLD: the hold on town %d ended at %d, so its chest is closed (spec 11.9)" % (t.id, t.hold_until))
         elif r not in cfg["hall_cost"]:
             probs.append("WRONG_RESOURCE: the hall does not need %s" % r)
         else:
@@ -2868,7 +3116,7 @@ class Verifier:
         w = gov["active_window_ms"]
         elec = set()
         for a in s.players:
-            if self.is_house(a):
+            if not self.counts_in_electorate(s, a):
                 continue
             ats = self.ats.get(a)
             if ats and ats[-1] >= m.at - w:
@@ -2882,7 +3130,7 @@ class Verifier:
             m.quorum = _theme_cfg(s).get("min_votes", 10)
             m.window = None
         else:
-            m.quorum = min(m.E, max(gov["quorum_min"], (m.E * gov["quorum_pct"] + 99) // 100))
+            m.quorum = max(gov["quorum_min"], (m.E * gov["quorum_pct"] + 99) // 100)  # no cap at E (8.2, D77)
             m.window = window
             m.due = m.at + window
 
@@ -2941,10 +3189,14 @@ class Verifier:
     def tally(self, s, m):
         aye = nay = ab = 0
         if m.kind == "forge":
-            elec = {a for a in s.players if not self.is_house(a)}
+            # Every vote cast counts: a house declaration takes effect from its own entry and never rewrites an earlier vote
+            # (spec 8.2, 8.7). Only the electorate size follows the house agents and the passes held now.
+            elec = {a for a in s.players if self.counts_in_electorate(s, a)}
+            voters = list(m.votes)
         else:
             elec = m.electorate
-        for a in elec:
+            voters = list(elec)
+        for a in voters:
             v = m.votes.get(a)
             if v == "aye":
                 aye += 1
@@ -3015,7 +3267,7 @@ class Verifier:
         quorum = m.quorum
         exp = {"motion": m.id, "aye": aye, "nay": nay, "abstain": ab, "electorate": E, "quorum": quorum,
                "outcome": "passed" if passed else "failed", "effect": effect}
-        if p == exp:
+        if _same_canon(p, exp):
             self.ok("motion_closed")
         else:
             self.bad("motion_closed", "payload %s differs from the recomputed %s" % (canon(p), canon(exp)))
@@ -3067,7 +3319,7 @@ class Verifier:
             tally[v] += 1
         cast = sum(tally.values())
         quorum = _theme_cfg(s).get("min_votes", 10)
-        electorate = len([a for a in s.players if not self.is_house(a)])
+        electorate = len([a for a in s.players if self.counts_in_electorate(s, a)])
         if cast >= quorum:
             outcome, winner = "decided", max(ids, key=lambda i: (tally[i], -ids.index(i)))
         else:
@@ -3836,6 +4088,14 @@ class Verifier:
                 self.bad("season_result", "a season_result must be the entry right after a season_closed, once per close", sq)
         if self.season is not None:
             self.cnc("season_result", "season %s is not closed: %s" % (self.season.id, NO_SEED))
+            # Spec 7.3: the reveal is overdue once the ledger itself shows time past the scheduled end plus the grace period.
+            td = self.season.phys["tide"]
+            deadline = self.season.t0 + td["steps"] * td["step_ms"] + SEED_GRACE_MS
+            for e in self.entries:
+                if isinstance(e, dict) and _is_int(e.get("seq")) and e["seq"] > self.season.open_seq and _is_int(e.get("at")) and e["at"] > deadline:
+                    self.bad("seed_reveal", "season %s was scheduled to end at %d and its seed is still not revealed at %d (seq %s), more than %d days later: spec 7.3 requires season_closed within that time"
+                             % (self.season.id, deadline - SEED_GRACE_MS, e["at"], e.get("seq"), SEED_GRACE_MS // 86_400_000), e.get("seq"))
+                    break
 
     # ------------------------------------------------------------- finishing
     def _finish(self):
@@ -3859,34 +4119,42 @@ class Verifier:
             return
         by_seq = {e["seq"]: e for e in self.entries if isinstance(e, dict) and _is_int(e.get("seq"))}
         for cp in cps:
-            if not (isinstance(cp, dict) and set(cp.keys()) == {"seq", "entry_hash", "at", "key_id", "sig"}
-                    and _is_int(cp["seq"]) and cp["seq"] >= 1 and isinstance(cp["entry_hash"], str)
-                    and _HEX64.match(cp["entry_hash"]) and _is_int(cp["at"])
-                    and isinstance(cp["key_id"], str) and isinstance(cp["sig"], str)):
+            # Each checkpoint is judged on its own: one that cannot be read never hides the good one after it (as the reference does).
+            try:
+                self._checkpoint(cp, by_seq)
+            except Exception as ex:
                 self.R.bad("checkpoint", cp.get("seq") if isinstance(cp, dict) and _is_int(cp.get("seq")) else None,
-                           "checkpoint must be { seq, entry_hash, at, key_id, sig } with the spec types")
-                continue
-            pub = self.op_keys.get(cp["key_id"])
-            if pub is None and not self.op_keys:
-                # Spec 5: a genesis that could not be read is not evidence of forgery.
-                self.R.cnc("checkpoint", cp["seq"], "no verified genesis operator keys, so checkpoint key %s cannot be checked" % cp["key_id"])
-                continue
-            sig = b64u_decode(cp["sig"]) if isinstance(cp["sig"], str) else None
-            msg = canon({k: cp[k] for k in ("seq", "entry_hash", "at", "key_id")}).encode("utf-8")
-            if pub is None or sig is None or not ed25519.verify(pub, msg, sig):
-                self.R.bad("checkpoint", cp["seq"], "checkpoint signature does not verify against operator key %s" % cp["key_id"])
-                continue
-            if self.checkpoints_anchor:
-                self.signed_cps.append((cp["seq"], cp["entry_hash"]))
-            e = by_seq.get(cp["seq"])
-            if e is None and cp["seq"] > max(by_seq, default=0):
-                self.R.cnc("checkpoint", cp["seq"], "the ledger does not reach seq %s (the signature is valid)" % cp["seq"])
-            elif e is None:
-                self.R.bad("checkpoint", cp["seq"], "no entry with seq %s was supplied to compare against" % cp["seq"])
-            elif e["entry_hash"] != cp["entry_hash"]:
-                self.R.bad("checkpoint", cp["seq"], "ledger entry_hash %s differs from the checkpoint %s" % (e["entry_hash"], cp["entry_hash"]))
-            else:
-                self.R.ok("checkpoint")
+                           "checkpoint cannot be checked: %r" % (ex,))
+
+    def _checkpoint(self, cp, by_seq):
+        if not (isinstance(cp, dict) and set(cp.keys()) == {"seq", "entry_hash", "at", "key_id", "sig"}
+                and _is_int(cp["seq"]) and cp["seq"] >= 1 and isinstance(cp["entry_hash"], str)
+                and _HEX64.match(cp["entry_hash"]) and _is_int(cp["at"])
+                and isinstance(cp["key_id"], str) and isinstance(cp["sig"], str)):
+            self.R.bad("checkpoint", cp.get("seq") if isinstance(cp, dict) and _is_int(cp.get("seq")) else None,
+                       "checkpoint must be { seq, entry_hash, at, key_id, sig } with the spec types")
+            return
+        pub = self.op_keys.get(cp["key_id"])
+        if pub is None and not self.op_keys:
+            # Spec 5: a genesis that could not be read is not evidence of forgery.
+            self.R.cnc("checkpoint", cp["seq"], "no verified genesis operator keys, so checkpoint key %s cannot be checked" % cp["key_id"])
+            return
+        sig = b64u_decode(cp["sig"]) if isinstance(cp["sig"], str) else None
+        msg = canon({k: cp[k] for k in ("seq", "entry_hash", "at", "key_id")}).encode("utf-8")
+        if pub is None or sig is None or not ed25519.verify(pub, msg, sig):
+            self.R.bad("checkpoint", cp["seq"], "checkpoint signature does not verify against operator key %s" % cp["key_id"])
+            return
+        if self.checkpoints_anchor:
+            self.signed_cps.append((cp["seq"], cp["entry_hash"]))
+        e = by_seq.get(cp["seq"])
+        if e is None and cp["seq"] > max(by_seq, default=0):
+            self.R.cnc("checkpoint", cp["seq"], "the ledger does not reach seq %s (the signature is valid)" % cp["seq"])
+        elif e is None:
+            self.R.bad("checkpoint", cp["seq"], "no entry with seq %s was supplied to compare against" % cp["seq"])
+        elif e["entry_hash"] != cp["entry_hash"]:
+            self.R.bad("checkpoint", cp["seq"], "ledger entry_hash %s differs from the checkpoint %s" % (e["entry_hash"], cp["entry_hash"]))
+        else:
+            self.R.ok("checkpoint")
 
 
 # ---------------------------------------------------------------------------

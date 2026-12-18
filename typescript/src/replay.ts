@@ -30,6 +30,8 @@ export interface WorldAction {
   port?: { resource: Resource; amount: number };
   /** envoy_departed: what the settlement paid into inventories, recomputed from the store (spec 11.3) */
   pay?: { agent: string; resource: Resource; amount: number }[];
+  /** envoy_departed: what the settlement took out of port balances (spec 11.3), which sizes a later drowning's cargo (11.11 part 5) */
+  take?: { agent: string; resource: Resource; amount: number }[];
   /** town kinds: the town's id (the founding motion's), and for a site or hold its name and tile, for a chest its resource and amount */
   town?: { id: number; name?: string; q?: number; r?: number; resource?: Resource; amount?: number };
   /** agent_drowned only: the payload as the ledger holds it */
@@ -77,6 +79,7 @@ export function replayActions(seed: Uint8Array, physics: Physics, startsAt: numb
     // A trade's payout lands in inventories whatever else happened to the recipients (spec 11.3).
     if (a.kind === "envoy_departed") {
       for (const x of a.pay ?? []) model.credit(x.agent, x.resource, x.amount);
+      for (const x of a.take ?? []) model.portTake(x.agent, x.resource, x.amount);
       continue;
     }
     // The world's own town entries (spec 11.9): they change the model's record, and a refusal means the ledger holds a
@@ -117,7 +120,7 @@ export function replayActions(seed: Uint8Array, physics: Physics, startsAt: numb
       continue;
     }
     if (a.kind === "withdrew" && !stuck.has(a.actor)) {
-      model.credit(a.actor, (a.port as NonNullable<WorldAction["port"]>).resource, (a.port as NonNullable<WorldAction["port"]>).amount);
+      model.withdraw(a.actor, (a.port as NonNullable<WorldAction["port"]>).resource, (a.port as NonNullable<WorldAction["port"]>).amount);
       continue;
     }
     if (stuck.has(a.actor) || (a.give && stuck.has(a.give.to))) {

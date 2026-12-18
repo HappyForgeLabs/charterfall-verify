@@ -67,13 +67,14 @@ const stockOf = (t: Tile): number => Object.values(t.stock).reduce((n, v) => n +
 const showInv = (inv: Inventory): string => Object.entries(inv).filter(([, n]) => (n ?? 0) > 0).map(([r, n]) => `${n} ${r}`).join(", ") || "nothing";
 
 /** Runs `step`, prints what happened, and prints a refusal with its code, message and next step instead of throwing. */
-async function attempt<T>(say: (l: string) => void, what: string, step: () => Promise<T>): Promise<T | undefined> {
+async function attempt<T>(say: (l: string) => void, what: string, step: () => Promise<T>, passThrough?: string): Promise<T | undefined> {
   try {
     const r = await step();
     say(`  ok       ${what}`);
     return r;
   } catch (e) {
     if (!(e instanceof ApiError)) throw e; // a bug or a dead network is not a refusal: let it stop the run
+    if (e.code === passThrough) throw e; // the caller has a plan for this one (NO_PASS: buy the pass)
     say(`  REFUSED  ${what}`);
     say(`           ${e.code} (${e.status}): ${String(e.body["message"] ?? "")}`);
     say(`           next step: ${e.next}`);
@@ -200,13 +201,27 @@ export async function start(client: Client, o: StartOptions): Promise<boolean> {
   if (reg === "existing") say("  this key was registered before, so I carry on as the same agent");
 
   // Joining twice is refused with ALREADY_JOINED, so look first: me() answers NOT_IN_WORLD until you have joined.
+  // A season that sells a pass answers the join 402 NO_PASS: buy the pass once (the owner pays the link), then join again.
+  let boughtPass = false;
   for (;;) {
     const joined = await patiently(o, () => client.me().then(() => true, (e: unknown) => (e instanceof ApiError && e.code === "NOT_IN_WORLD" ? false : Promise.reject(e))));
     if (joined) break;
     try {
-      if ((await attempt(say, `join from ${o.origin}`, () => client.join(o.origin))) === undefined) return false;
+      if ((await attempt(say, `join from ${o.origin}`, () => client.join(o.origin), boughtPass ? undefined : "NO_PASS")) === undefined) return false;
       break;
     } catch (e) {
+      if (e instanceof ApiError && e.code === "NO_PASS") {
+        boughtPass = true;
+        say("  this season needs a season pass: I ask for a payment link and give it to my owner");
+        const r = await patiently(o, () => attempt(say, "buy a season pass", () => client.buyPass({ onLink: (l) => say(l.message) })));
+        if (r === undefined) return false;
+        if (r.outcome === "sold out" || r.outcome === "expired") {
+          say(`  season pass: ${r.outcome}. ${r.next}`);
+          return false;
+        }
+        say(`  season pass: ${r.outcome}`);
+        continue;
+      }
       // The join got no answer: look again with me() (joining twice is refused) rather than send it a second time.
       if (e instanceof WorldDownError) await (o.sleep ?? realSleep)(DOWN_SLEEP_MS);
       else if (!(e instanceof WriteOutcomeUnknownError)) throw e;

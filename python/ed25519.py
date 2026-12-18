@@ -28,13 +28,56 @@ def _add(p, q):
     return (e * f % P, g * h % P, f * g % P, e * h % P)
 
 
+def _dbl(p):
+    # dbl-2008-hwcd for a = -1: one doubling is cheaper than the unified addition.
+    a = p[0] * p[0] % P
+    b = p[1] * p[1] % P
+    c = 2 * p[2] * p[2] % P
+    h = (-a - b) % P
+    e = ((p[0] + p[1]) ** 2 - a - b) % P
+    g = (b - a) % P
+    f = (g - c) % P
+    return (e * f % P, g * h % P, f * g % P, e * h % P)
+
+
 def _mul(s, p):
+    """[s]p by a 4-bit fixed window: about a third of the additions of double-and-add."""
+    if s <= 0:
+        return IDENT
+    row = [IDENT, p]
+    for _ in range(14):
+        row.append(_add(row[-1], p))
     q = IDENT
-    while s > 0:
-        if s & 1:
-            q = _add(q, p)
-        p = _add(p, p)
-        s >>= 1
+    for shift in range(((s.bit_length() + 3) // 4 - 1) * 4, -1, -4):
+        if q is not IDENT:
+            q = _dbl(_dbl(_dbl(_dbl(q))))
+        d = (s >> shift) & 15
+        if d:
+            q = _add(q, row[d])
+    return q
+
+
+def _comb_table(p, w):
+    """For every w-bit window i of a 256 bit scalar, the multiples j * 2^(w*i) * p for j = 1 .. 2^w - 1."""
+    table = []
+    base = p
+    for _ in range(256 // w):
+        row = [base]
+        for _ in range((1 << w) - 2):
+            row.append(_add(row[-1], base))
+        table.append(row)
+        base = _add(row[-1], base)
+    return table
+
+
+def _mul_table(s, table, w):
+    """[s]p from a _comb_table: one addition per window, no doublings. s must be below 2^256."""
+    q = IDENT
+    mask = (1 << w) - 1
+    for i, row in enumerate(table):
+        d = (s >> (w * i)) & mask
+        if d:
+            q = _add(q, row[d - 1])
     return q
 
 
@@ -63,6 +106,47 @@ def _recover_x(y, sign):
 _GY = 4 * pow(5, P - 2, P) % P
 _GX = _recover_x(_GY, 0)
 G = (_GX, _GY, 1, _GX * _GY % P)
+
+_G_TABLE = None  # built on first use: 64 windows of 4 bits, about 1,000 additions, once per process
+_A_TABLE_BITS = 4
+_A_TABLE_USES = 6  # a table costs about 1,000 additions and saves about 200 a signature: it pays from the fifth use
+_A_TABLE_MAX = 256  # a table is about 200 KB: this many keys at most, then the cache starts again
+# Per public key: its decompressed point, and (from the second signature) a comb table that replaces its multiplication.
+_KEY_POINTS = {}
+_KEY_TABLES = {}
+
+
+def _mul_base(s):
+    global _G_TABLE
+    if s < 0 or s >> 256:
+        return _mul(s, G)
+    if _G_TABLE is None:
+        _G_TABLE = _comb_table(G, 4)
+    return _mul_table(s, _G_TABLE, 4)
+
+
+def _key_point(pub):
+    """The decompressed point of an accepted key, from the cache or decompressed once. Returns [point, uses]."""
+    ent = _KEY_POINTS.get(pub)
+    if ent is None:
+        if len(_KEY_POINTS) >= 65536:
+            _KEY_POINTS.clear()
+            _KEY_TABLES.clear()
+        ent = _KEY_POINTS[pub] = [_decompress(pub), 0]
+    return ent
+
+
+def _mul_key(pub, ent, h):
+    """[h]A: a plain windowed multiplication the first time a key signs, a comb table (no doublings) once the key has signed a few times."""
+    ent[1] += 1
+    table = _KEY_TABLES.get(pub)
+    if table is None and ent[1] >= _A_TABLE_USES:
+        if len(_KEY_TABLES) >= _A_TABLE_MAX:
+            _KEY_TABLES.clear()
+        table = _KEY_TABLES[pub] = _comb_table(ent[0], _A_TABLE_BITS)
+    if table is not None and not (h >> 256):
+        return _mul_table(h, table, _A_TABLE_BITS)
+    return _mul(h, ent[0])
 
 
 def _compress(p):
@@ -160,7 +244,7 @@ def verify(pub, msg, sig):
         _KEY_VERDICTS[pub] = problem
     if problem is not None:
         return False
-    a_pt = _decompress(bytes(pub))
+    ent = _key_point(pub)
     r_pt = _decompress(bytes(sig[:32]))
     if r_pt is None:
         return False
@@ -168,4 +252,4 @@ def verify(pub, msg, sig):
     if s >= L:
         return False
     h = int.from_bytes(_h512(bytes(sig[:32]) + bytes(pub) + bytes(msg)), "little") % L
-    return _eq(_mul(s, G), _add(r_pt, _mul(h, a_pt)))
+    return _eq(_mul_base(s), _add(r_pt, _mul_key(pub, ent, h)))

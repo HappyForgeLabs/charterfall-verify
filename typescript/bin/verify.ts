@@ -1,9 +1,9 @@
 // CLI for the reference verifier. Exit codes: 0 verified, 1 mismatch, 2 could_not_check, 3 usage.
 
-import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { computeBadges, type BadgeReport, type Track } from "../src/badges.ts";
 import { fetchLedger } from "../src/ledger-fetch.ts";
+import { readJsonFile } from "../src/ledger-file.ts";
 import { summarize, verifyLedger, type Check, type Report } from "../src/verify.ts";
 
 const USAGE = `usage: node bin/verify.ts (--file ledger.json | --url http://host:port) (--genesis-hash <hex> | --checkpoints cps.json) [--json]
@@ -29,9 +29,10 @@ function usage(msg: string): never {
 
 function readJson(path: string): { ok: true; value: unknown } | { ok: false; error: string } {
   try {
-    // Fatal: a byte that is not UTF-8 is a file this tool cannot read, never one it repairs to U+FFFD and verifies (52 L12).
+    // Read in pieces, never as one string: V8 cannot hold one above about 512 MiB, about 1.1 million entries (review 2026-12 H12).
+    // Fatal UTF-8: a byte that is not UTF-8 is a file this tool cannot read, never one it repairs to U+FFFD and verifies (52 L12).
     // The BOM is kept, so JSON.parse refuses it as verifier-py does.
-    return { ok: true, value: JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(readFileSync(path))) };
+    return { ok: true, value: readJsonFile(path) };
   } catch (e) {
     return { ok: false, error: `cannot read ${path}: ${e instanceof Error ? e.message : String(e)}` };
   }

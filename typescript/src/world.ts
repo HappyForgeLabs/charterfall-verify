@@ -472,6 +472,8 @@ export class WorldModel {
   #fired = 0;
   readonly #pendingDrowns: Drowning[] = [];
   readonly #drownCount = new Map<string, number>();
+  // agent -> what it has in the port store, kept from the entries the model is fed (see `withdraw`)
+  readonly #inPort = new Map<string, Inventory>();
 
   /** `towns` is the model's own record of sites and halls; a replay gets a fresh one, so it is never shared with governance's. */
   constructor(seed: Uint8Array, physics: Physics, startsAt: number, towns: TownBook = new TownBook()) {
@@ -768,6 +770,34 @@ export class WorldModel {
 
   commitContribute(r: ContributeOk): void {
     this.#inventory.get(r.agent)![r.resource] -= r.amount;
+    const held = this.#inPort.get(r.agent) ?? { ...emptyInventory() };
+    held[r.resource] += r.amount;
+    this.#inPort.set(r.agent, held);
+  }
+
+  /**
+   * A withdrawal (spec 11.3): the amount leaves the agent's port balance and lands in its inventory. The model keeps its own
+   * count of each agent's port balance only to size a drowning's cargo (spec 11.11 part 5), so a replay needs no port store.
+   */
+  withdraw(agent: string, resource: Resource, amount: number): void {
+    this.portTake(agent, resource, amount);
+    this.credit(agent, resource, amount);
+  }
+
+  /** What a settled trade took out of an agent's port balance (spec 11.3); nothing lands in an inventory for it. */
+  portTake(agent: string, resource: Resource, amount: number): void {
+    const held = this.#inPort.get(agent);
+    if (held) held[resource] = Math.max(0, held[resource] - amount);
+  }
+
+  /** What an agent has put out of the water's reach: its port balance plus its share of every chest on hold, per resource (spec 11.11 part 5). */
+  heldOutOfReach(agent: string): Inventory {
+    const out = { ...emptyInventory(), ...(this.#inPort.get(agent) ?? {}) };
+    for (const site of this.ctx.towns.sites()) {
+      const mine = site.chest.get(agent);
+      if (mine) for (const res of RESOURCES) out[res] += mine[res] ?? 0;
+    }
+    return out;
   }
 
   /** Withdrawals and envoy payouts (spec 11.3) land in the inventory of a joined agent. */
@@ -1032,7 +1062,12 @@ export class WorldModel {
       const origin = this.#origins.get(agent);
       const kit = n === 0 && origin !== undefined ? this.ctx.physics.content?.envoys.islands.find((i) => i.name === origin)?.kit ?? {} : {};
       const cargo: Partial<Record<Resource, number>> = {};
-      for (const res of RESOURCES) if ((kit[res] ?? 0) >= 1) cargo[res] = kit[res] as number;
+      // Spec 11.11 part 5: the kit less what the agent already holds in the port store and in chests on hold.
+      const out = n === 0 ? this.heldOutOfReach(agent) : emptyInventory();
+      for (const res of RESOURCES) {
+        const topUp = (kit[res] ?? 0) - out[res];
+        if (topUp >= 1) cargo[res] = topUp;
+      }
       this.#pendingDrowns.push({ agent, q: st.q, r: st.r, at_level: water.level, respawn: { ...tile }, cargo, due: d });
       this.#drownCount.set(agent, n + 1);
       this.#inventory.set(agent, { ...emptyInventory(), ...cargo });

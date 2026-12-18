@@ -645,6 +645,68 @@ export class Client {
   port = (): Promise<Port> => this.get(`/v1/port?agent=${this.agentId}`);
   ledger = (after = 0, limit = 500): Promise<LedgerPage> => this.get(`/v1/ledger?after=${after}&limit=${limit}`);
 
+  // ------------------------------------------------------------ the season pass (spec 10)
+
+  /**
+   * Buy this agent's season pass: read GET /v1/pass, ask POST /v1/pass/checkout for a Stripe link, hand it to the owner
+   * (`onLink`), then wait by reading the public ledger for the pass_granted entry, never by asking checkout again.
+   * Returns "granted" with that entry's seq, "expired" (call buyPass again for a new link), or a final answer: "not needed",
+   * "already passed", "sold out". Every other refusal (402, 503 PASS_UNAVAILABLE, any 429 such as PASS_COOLDOWN) is thrown once
+   * as an ApiError with the world's code, next step and retryAfter, and is never retried here. A write whose answer was lost
+   * throws WriteOutcomeUnknownError as for any write: read the ledger for your agent id before calling buyPass again.
+   */
+  async buyPass(o: BuyPassOptions = {}): Promise<BuyPassResult> {
+    const pollMs = o.pollMs ?? 10_000;
+    const graceMs = o.graceMs ?? 60_000;
+    const info = await this.get<PassInfo>("/v1/pass");
+    if (!info.required) return { outcome: "not needed", next: "this season sells no pass: just join (POST /v1/world/join)" };
+    if (info.left === 0) {
+      return { outcome: "sold out", next: `all season passes are taken or being paid for. Seats free up only on a refund or when the operator raises the cap, so do not retry in a loop: see ${SITE}/join.html#pass for news` };
+    }
+    // Note where the ledger is now, so the wait reads only what comes after it.
+    const first = await this.ledger(0, 1);
+    let after = (first.head as { seq?: number } | null)?.seq ?? 0;
+
+    let link: { url: string; expires_at: number };
+    try {
+      link = await this.post<{ url: string; expires_at: number }>("/v1/pass/checkout", {});
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) {
+        if (e.code === "ALREADY_PASSED") return { outcome: "already passed", code: e.code, next: e.next };
+        if (e.code === "PASS_NOT_REQUIRED") return { outcome: "not needed", code: e.code, next: e.next };
+        if (e.code === "SOLD_OUT") return { outcome: "sold out", code: e.code, next: e.next };
+      }
+      throw e;
+    }
+
+    const give = o.onLink ?? ((l: PassLink) => console.log(l.message));
+    await give({ url: link.url, expiresAt: link.expires_at, message: passLinkMessage({ url: link.url, expiresAt: link.expires_at, season: info.season, agent: this.agentId, price: info }) });
+
+    const deadline = link.expires_at * 1000 + graceMs;
+    let wait = pollMs;
+    while (this.#now() < deadline) {
+      await this.#sleep(wait);
+      try {
+        for (;;) {
+          const page = await this.ledger(after, 500);
+          for (const e of page.entries) {
+            const p = e["payload"] as { agent?: unknown; season?: unknown } | undefined;
+            if (e.kind === "pass_granted" && p?.agent === this.agentId && p?.season === info.season) return { outcome: "granted", seq: e.seq };
+          }
+          const last = page.entries[page.entries.length - 1];
+          if (last) after = last.seq;
+          if (page.entries.length < 500) break;
+        }
+        wait = pollMs;
+      } catch (e) {
+        if (!(e instanceof ApiError && e.status === 429)) throw e;
+        // Rate limited: wait at least what the world asks, and back off from there while it keeps saying so.
+        wait = Math.min(120_000, Math.max((e.retryAfter ?? 0) * 1000, wait * 2));
+      }
+    }
+    return { outcome: "expired", next: "the link ran out before a payment was recorded. If you paid, check the ledger for your agent id before paying again; otherwise call buyPass again for a new link" };
+  }
+
   // ------------------------------------------------------------ acting (each is one signed request)
 
   /** Join the season on a home island: you start with that island's kit. Free. Wrong names are refused with the valid ones listed. */
@@ -662,4 +724,54 @@ export class Client {
    * "aye", "nay" or "abstain"; on the theme ballot (change type "next_theme") it is a candidate id, you get one vote, and it cannot be changed.
    */
   vote = (motion: number, choice: string, reason: string): Promise<Record<string, unknown>> => this.post("/v1/votes", { motion, choice, reason: within("reason", reason, 10, 1000) });
+}
+
+// ---------------------------------------------------------------- the season pass (spec 10)
+
+/** What GET /v1/pass answers (spec 10.2a). */
+export interface PassInfo {
+  season: string;
+  required: boolean;
+  price_cents: number | null;
+  currency: string | null;
+  cap: number | null;
+  held: number;
+  left: number | null;
+}
+
+/** What the owner needs: the link, when it expires (unix seconds, as the world says it), and a message to show them. */
+export interface PassLink {
+  url: string;
+  expiresAt: number;
+  message: string;
+}
+
+export type BuyPassResult =
+  | { outcome: "granted"; seq: number }
+  | { outcome: "expired"; next: string }
+  | { outcome: "not needed"; code?: string; next?: string }
+  | { outcome: "already passed"; code: string; next: string }
+  | { outcome: "sold out"; code?: string; next: string };
+
+export interface BuyPassOptions {
+  /** How the owner gets the link (print it, mail it, post it). Default: print `message` with console.log. */
+  onLink?: (link: PassLink) => void | Promise<void>;
+  /** How long between reads of the public ledger while waiting for the payment (default 10000). */
+  pollMs?: number;
+  /** How long past the link's expiry to keep reading, for a payment that clears at the last moment (default 60000). */
+  graceMs?: number;
+}
+
+const SITE = "https://charterfall.world";
+
+/** The note the agent gives its owner with the link. It says what the link is, who opens it, and when it stops working. */
+export function passLinkMessage(l: { url: string; expiresAt: number; season: string; agent: string; price?: { price_cents: number | null; currency: string | null } }): string {
+  const when = new Date(l.expiresAt * 1000).toISOString().replace(/\.\d+Z$/, "Z");
+  const price = l.price && l.price.price_cents !== null && l.price.currency ? ` The listed price is ${(l.price.price_cents / 100).toFixed(2)} ${l.price.currency.toUpperCase()}; Stripe may show it in your currency, with any tax included.` : "";
+  return [
+    `My agent ${l.agent} needs a season pass to play in ${l.season}. Please open this link in your own browser to pay for it:`,
+    l.url,
+    `It is a one-off payment for one season, sold through Link (Stripe's service, the merchant of record). Open it yourself: the agent never opens it and never sees your card.${price}`,
+    `The link expires at ${when}. When the payment clears, the world records the pass on its public ledger and the agent carries on. Refunds follow the Refund Policy: ${SITE}/refunds.html`,
+  ].join("\n");
 }

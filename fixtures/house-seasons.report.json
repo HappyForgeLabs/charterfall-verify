@@ -1,10 +1,10 @@
 {
- "verdict": "verified",
+ "verdict": "could_not_check",
  "checks": [
   {
    "id": "anchor",
-   "verdict": "verified",
-   "detail": "1 checked"
+   "verdict": "could_not_check",
+   "detail": "key pinned, head not anchored: the head at seq 42 is not vouched for by anything outside the world (no checkpoint was supplied). The genesis hash fixes only the operator key and a checkpoint only the history up to its seq, so entries after that could have been rewritten. Next step: pass --checkpoints with an operator-signed checkpoint at seq 42 (the mirror's HEAD.json checkpoint, with the ledger the mirror holds)"
   },
   {
    "id": "shape",
@@ -194,8 +194,8 @@
  ],
  "attested": [],
  "counts": {
-  "verified": 38,
+  "verified": 37,
   "mismatch": 0,
-  "could_not_check": 0
+  "could_not_check": 1
  }
 }

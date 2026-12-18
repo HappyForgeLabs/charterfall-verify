@@ -7,7 +7,16 @@ export const LEDGER_PAGE = 500;
 /** A runaway guard, not a size limit: a world that claims more than this many entries is refused, not read. It was 2 million, which would have stopped the mirror, the publisher and verify --url together once a season passed it. */
 export const LEDGER_MAX_ENTRIES = 50_000_000;
 export const LEDGER_REQUEST_TIMEOUT_MS = 30_000;
+/** The deadline for a short read, and the floor of every read. A long ledger gets more: see ledgerDeadlineMs (review 2026-12 L11). */
 export const LEDGER_TOTAL_TIMEOUT_MS = 10 * 60_000;
+/** What each page adds to the deadline once the world has named its head. The world serves one address 120 GETs per 10 s (83 ms a page); this leaves a fifth over for the round trips. */
+export const LEDGER_PER_PAGE_MS = 100;
+
+/** The whole read's deadline for a ledger whose head is at `headSeq`: the base plus the time its pages take at the world's GET budget, never more than for the entry ceiling. */
+export function ledgerDeadlineMs(headSeq: number, pageSize: number = LEDGER_PAGE, maxEntries: number = LEDGER_MAX_ENTRIES): number {
+  const seq = Number.isFinite(headSeq) && headSeq > 0 ? Math.min(headSeq, maxEntries) : 0;
+  return LEDGER_TOTAL_TIMEOUT_MS + Math.ceil(seq / pageSize) * LEDGER_PER_PAGE_MS;
+}
 /** A 429 is waited out (Retry-After, capped) this many times in a row before the read is reported as a problem. */
 export const LEDGER_MAX_429_WAITS = 10;
 const RETRY_AFTER_CAP_MS = 60_000;
@@ -45,7 +54,18 @@ const abortableSleep = (ms: number, signal: AbortSignal): Promise<void> =>
 export async function fetchLedger(base: string, doFetch: typeof fetch = fetch, o: FetchLedgerOptions = {}): Promise<FetchedLedger> {
   const pageSize = o.pageSize ?? LEDGER_PAGE;
   const maxEntries = o.maxEntries ?? LEDGER_MAX_ENTRIES;
-  const total = AbortSignal.timeout(o.totalTimeoutMs ?? LEDGER_TOTAL_TIMEOUT_MS);
+  // The deadline starts at the base and, once a page has named the head, grows to fit the pages still to read (L11). A caller's
+  // totalTimeoutMs is a fixed deadline and is never scaled.
+  const started = Date.now();
+  const controller = new AbortController();
+  const total = controller.signal;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const arm = (ms: number): void => {
+    clearTimeout(timer);
+    timer = setTimeout(() => controller.abort(new DOMException("The operation was aborted due to timeout", "TimeoutError")), Math.max(0, ms - (Date.now() - started)));
+    timer.unref?.();
+  };
+  arm(o.totalTimeoutMs ?? LEDGER_TOTAL_TIMEOUT_MS);
   const entries: unknown[] = [];
   let head: LedgerHead | null = null;
   let after = 0;
@@ -69,6 +89,7 @@ export async function fetchLedger(base: string, doFetch: typeof fetch = fetch, o
       const body = (await res.json()) as { entries?: unknown; head?: LedgerHead | null };
       if (!Array.isArray(body.entries)) return done("server response has no entries array");
       head = body.head ?? null;
+      if (o.totalTimeoutMs === undefined && head && typeof head.seq === "number") arm(ledgerDeadlineMs(head.seq, pageSize, maxEntries));
       const page = body.entries;
       if (page.length > pageSize) return done(`GET /v1/ledger?after=${after} returned ${page.length} entries for a limit of ${pageSize}`);
       // The page must start right after the last entry we hold and each entry must follow the one before it: a repeated or reordered page is a refusal, not data.
@@ -89,6 +110,8 @@ export async function fetchLedger(base: string, doFetch: typeof fetch = fetch, o
     }
   } catch (e) {
     return done(`fetch failed: ${e instanceof Error ? e.message : String(e)}`);
+  } finally {
+    clearTimeout(timer);
   }
   const last = entries[entries.length - 1] as { seq?: unknown; entry_hash?: unknown } | undefined;
   if (head && (!last || last.seq !== head.seq || last.entry_hash !== head.entry_hash)) return done(`server head (seq ${String(head.seq)}) does not match the last entry fetched (seq ${String(last?.seq)})`);

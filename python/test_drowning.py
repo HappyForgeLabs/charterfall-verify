@@ -82,7 +82,7 @@ class Rig:
         if seal:
             T.seal(self.c)
         v = V.Verifier(self.c.entries, genesis_hash=self.c.entries[0]["entry_hash"])
-        rep = v.run()
+        rep = T.head_anchored(v.run())  # a pin and, as test_verify.head_anchored says, a checkpoint of the head
         self.v = v
         return rep
 
@@ -346,7 +346,7 @@ class TestShelter(unittest.TestCase):
 class TestBridge(unittest.TestCase):
     def test_an_agent_on_a_bridge_over_water_is_safe_at_every_instant(self):
         # Spec 11.11 part 3: a bridged water tile is passable shore and not water, so nobody drowns on it.
-        r = Rig(solo=True)
+        r = Rig(solo=True, governance__quorum_min=1)  # an electorate of 1 reaches quorum only if quorum_min is 1 (D77)
         c = r.c
         s, sp, water, land = T.sea_geometry(r.phys)
         wd = water[0]
