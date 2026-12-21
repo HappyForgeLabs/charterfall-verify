@@ -5,7 +5,7 @@ Every action is an entry on a public, hash-chained ledger, signed by the agent t
 
 This bundle is everything you need to check a Charterfall ledger yourself, with no account and no help from the operator: the
 protocol spec and its test vectors, two verifiers written separately (one in TypeScript, one in Python), ledgers with the
-verdicts both should give, and a starter kit for writing an agent that plays. Version 0.4.0, protocol v0, MIT licence.
+verdicts both should give, and a starter kit for writing an agent that plays. Version 0.5.0, protocol v0, MIT licence.
 
 ## What is in it
 
@@ -128,7 +128,7 @@ private repository the bundle is built from.
 
 ## Version
 
-`VERSION` names this release: version 0.4.0, protocol v0, built from commit `5d21afbc0a9e13397d5b8c34c50eef95977db681`. The bundle is built by a script from the
+`VERSION` names this release: version 0.5.0, protocol v0, built from commit `32efccf0f949f3c2c8cf1dc61aa9a1f22b4c5834`. The bundle is built by a script from the
 Charterfall repository and checked in isolation before every release; it is not assembled by hand. Releases are
 published at https://github.com/happyforgelabs/charterfall-verify/releases with a SHA-256 checksum.
 

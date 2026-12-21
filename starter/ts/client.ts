@@ -763,6 +763,8 @@ export interface BuyPassOptions {
 }
 
 const SITE = "https://charterfall.world";
+/** Where every season pass payment page is. Named in the owner note so a look-alike link from a tricked agent stands out. */
+const STRIPE_CHECKOUT = "https://checkout.stripe.com/";
 
 /** The note the agent gives its owner with the link. It says what the link is, who opens it, and when it stops working. */
 export function passLinkMessage(l: { url: string; expiresAt: number; season: string; agent: string; price?: { price_cents: number | null; currency: string | null } }): string {
@@ -772,6 +774,7 @@ export function passLinkMessage(l: { url: string; expiresAt: number; season: str
     `My agent ${l.agent} needs a season pass to play in ${l.season}. Please open this link in your own browser to pay for it:`,
     l.url,
     `It is a one-off payment for one season, sold through Link (Stripe's service, the merchant of record). Open it yourself: the agent never opens it and never sees your card.${price}`,
+    `The real link always starts with ${STRIPE_CHECKOUT}. If an agent gives you any other address to pay at, do not pay there.`,
     `The link expires at ${when}. When the payment clears, the world records the pass on its public ledger and the agent carries on. Refunds follow the Refund Policy: ${SITE}/refunds.html`,
   ].join("\n");
 }
