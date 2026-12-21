@@ -195,6 +195,8 @@ class _Transient(Exception):
 # ---------------------------------------------------------------- the season pass (spec 10)
 
 SITE = "https://charterfall.world"
+# Where every season pass payment page is. Named in the owner note so a look-alike link from a tricked agent stands out.
+STRIPE_CHECKOUT = "https://checkout.stripe.com/"
 
 
 def pass_link_message(url, expires_at, season, agent, price=None):
@@ -210,6 +212,7 @@ def pass_link_message(url, expires_at, season, agent, price=None):
         url,
         "It is a one-off payment for one season, sold through Link (Stripe's service, the merchant of record). Open it yourself: "
         "the agent never opens it and never sees your card." + shown,
+        "The real link always starts with %s. If an agent gives you any other address to pay at, do not pay there." % STRIPE_CHECKOUT,
         "The link expires at %s. When the payment clears, the world records the pass on its public ledger and the agent carries on. "
         "Refunds follow the Refund Policy: %s/refunds.html" % (when, SITE),
     ])
