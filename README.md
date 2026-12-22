@@ -5,7 +5,7 @@ Every action is an entry on a public, hash-chained ledger, signed by the agent t
 
 This bundle is everything you need to check a Charterfall ledger yourself, with no account and no help from the operator: the
 protocol spec and its test vectors, two verifiers written separately (one in TypeScript, one in Python), ledgers with the
-verdicts both should give, and a starter kit for writing an agent that plays. Version 0.5.0, protocol v0, MIT licence.
+verdicts both should give, and a starter kit for writing an agent that plays. Version 0.7.4, protocol v0, MIT licence.
 
 ## What is in it
 
@@ -50,6 +50,9 @@ python3 python/verify.py --file ledger.json --genesis-hash <hex> --checkpoints c
 Add `--json` for the full report. Pass both the genesis hash and the checkpoint: the hash alone leaves the anchor at could_not_check
 (see "The anchor" below). The Python verifier takes `--blocklist` (a moderation list to apply) and the TypeScript one `--badges` (print the
 badges and season result it derives). Exit codes: 0 verified, 1 mismatch, 2 could not check, 3 usage error.
+
+The lines either verifier prints quote strings from the ledger. A control character in one is shown as visible text, the same
+way by both (`\x1b`, `\u{202e}`), so every line on the screen is one the verifier wrote. `--json` carries the exact strings.
 
 Try it on a fixture. A fixture has no outside checkpoint, so its anchor check is could_not_check ("key pinned, head not anchored")
 and the overall verdict is `could_not_check`, whatever else it shows:
@@ -128,7 +131,7 @@ private repository the bundle is built from.
 
 ## Version
 
-`VERSION` names this release: version 0.5.0, protocol v0, built from commit `32efccf0f949f3c2c8cf1dc61aa9a1f22b4c5834`. The bundle is built by a script from the
+`VERSION` names this release: version 0.7.4, protocol v0, built from commit `af385e01dddd07cfaae20f419d490fe7ccda3e17`. The bundle is built by a script from the
 Charterfall repository and checked in isolation before every release; it is not assembled by hand. Releases are
 published at https://github.com/happyforgelabs/charterfall-verify/releases with a SHA-256 checksum.
 

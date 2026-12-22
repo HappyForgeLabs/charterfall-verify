@@ -4,6 +4,7 @@ import { parseArgs } from "node:util";
 import { computeBadges, type BadgeReport, type Track } from "../src/badges.ts";
 import { fetchLedger } from "../src/ledger-fetch.ts";
 import { readJsonFile } from "../src/ledger-file.ts";
+import { jsonForTerminal, visible } from "../src/terminal-text.ts";
 import { summarize, verifyLedger, type Check, type Report } from "../src/verify.ts";
 
 const USAGE = `usage: node bin/verify.ts (--file ledger.json | --url http://host:port) (--genesis-hash <hex> | --checkpoints cps.json) [--json]
@@ -22,8 +23,23 @@ exit: 0 verified, 1 mismatch, 2 could_not_check, 3 usage error\nwith --badges: 0
 
 const EXIT = { verified: 0, mismatch: 1, could_not_check: 2 } as const;
 
+// Everything this tool writes goes through the two functions below, and nothing else in it writes to the terminal. The
+// strings it quotes (ledger fields, file names, what a file or a world holds) are not trusted, so a line is written with its
+// control characters made visible (src/terminal-text.ts, D93): one call is one line, and the only line end is the one added here.
+
+/** One line for a person. `line` is the whole line without its line end. */
+function say(line: string, to: "out" | "err" = "out"): void {
+  (to === "err" ? console.error : console.log)(visible(line));
+}
+
+/** A report for a program: JSON that parses to exactly `value`, with the same characters written as JSON escapes. */
+function sayJson(value: unknown): void {
+  console.log(jsonForTerminal(JSON.stringify(value, null, 2)));
+}
+
 function usage(msg: string): never {
-  console.error(`${msg}\n${USAGE}`);
+  say(msg, "err");
+  for (const line of USAGE.split("\n")) say(line, "err");
   process.exit(3);
 }
 
@@ -49,34 +65,34 @@ function trackText(t: Track): string {
 }
 
 function printBadges(r: BadgeReport): void {
-  console.log(`tiers: ${r.tiers ? r.tiers.join(", ") : "not published"}`);
+  say(`tiers: ${r.tiers ? r.tiers.join(", ") : "not published"}`);
   for (const a of r.agents) {
-    console.log(`${a.agent} (${a.handle})${a.founding_member ? " founding member" : ""} seasons: ${a.season_counter}`);
-    for (const [name, t] of Object.entries(a.tracks)) console.log(`  ${name}: ${trackText(t)}`);
+    say(`${a.agent} (${a.handle})${a.founding_member ? " founding member" : ""} seasons: ${a.season_counter}`);
+    for (const [name, t] of Object.entries(a.tracks)) say(`  ${name}: ${trackText(t)}`);
     for (const s of a.seasons) {
       const f = (v: typeof s.held_the_line) => (v === undefined ? "n/a" : v.status === "checked" ? String(v.value) : `could_not_check: ${v.reason}`);
-      console.log(`  season ${s.season}: took_part ${s.took_part}, weeks_active ${s.weeks_active}, held_the_line ${f(s.held_the_line)}, first_bridge ${f(s.first_bridge)}, kept_the_town ${f(s.kept_the_town)}`);
+      say(`  season ${s.season}: took_part ${s.took_part}, weeks_active ${s.weeks_active}, held_the_line ${f(s.held_the_line)}, first_bridge ${f(s.first_bridge)}, kept_the_town ${f(s.kept_the_town)}`);
     }
   }
-  if (r.house_agents.length) console.log(`house agents (no badges): ${r.house_agents.join(", ")}`);
+  if (r.house_agents.length) say(`house agents (no badges): ${r.house_agents.join(", ")}`);
   for (const s of r.seasons) {
-    if (s.status === "final") console.log(`result ${s.season}: land saved ${s.land_saved.numerator}/${s.land_saved.denominator} (${s.land_saved.basis_points} basis points), citizens ${s.citizens.count}${s.towns_standing ? `, towns standing ${s.towns_standing.count}` : ""}`);
-    else console.log(`result ${s.season}: could_not_check: ${s.reason}`);
+    if (s.status === "final") say(`result ${s.season}: land saved ${s.land_saved.numerator}/${s.land_saved.denominator} (${s.land_saved.basis_points} basis points), citizens ${s.citizens.count}${s.towns_standing ? `, towns standing ${s.towns_standing.count}` : ""}`);
+    else say(`result ${s.season}: could_not_check: ${s.reason}`);
   }
-  for (const p of r.problems) console.log(`[ignored] ${p}`);
+  for (const p of r.problems) say(`[ignored] ${p}`);
 }
 
 function print(report: Report): void {
   const c = report.counts;
-  console.log(`verified: ${c.verified}  mismatch: ${c.mismatch}  could_not_check: ${c.could_not_check}`);
+  say(`verified: ${c.verified}  mismatch: ${c.mismatch}  could_not_check: ${c.could_not_check}`);
   for (const k of report.checks) {
     if (k.verdict === "verified") continue;
-    console.log(`[${k.verdict}] ${k.id}${k.seq === undefined ? "" : ` seq ${k.seq}`}: ${k.detail}`);
+    say(`[${k.verdict}] ${k.id}${k.seq === undefined ? "" : ` seq ${k.seq}`}: ${k.detail}`);
   }
-  console.log(`overall: ${report.verdict}`);
-  console.log("Attested, resting on the operator's word: (not part of the verdict)");
-  if (report.attested.length === 0) console.log("  none");
-  for (const a of report.attested) console.log(`  [attested] ${a.id}${a.seq === undefined ? "" : ` seq ${a.seq}`}: ${a.detail}`);
+  say(`overall: ${report.verdict}`);
+  say("Attested, resting on the operator's word: (not part of the verdict)");
+  if (report.attested.length === 0) say("  none");
+  for (const a of report.attested) say(`  [attested] ${a.id}${a.seq === undefined ? "" : ` seq ${a.seq}`}: ${a.detail}`);
 }
 
 async function main(): Promise<void> {
@@ -127,11 +143,11 @@ async function main(): Promise<void> {
 
   if (values.badges) {
     if (extra.length > 0) {
-      for (const c of extra) console.error(`[${c.verdict}] ${c.id}: ${c.detail}`);
+      for (const c of extra) say(`[${c.verdict}] ${c.id}: ${c.detail}`, "err");
       process.exit(2);
     }
     const r = computeBadges(entries);
-    if (values.json) console.log(JSON.stringify(r, null, 2));
+    if (values.json) sayJson(r);
     else printBadges(r);
     process.exit(0);
   }
@@ -139,9 +155,18 @@ async function main(): Promise<void> {
   // Skip the ledger run when the input never arrived; its "no entries" note would only repeat the real reason.
   const run = entries.length === 0 && extra.length > 0 ? null : verifyLedger(entries, { checkpoints, ...(genesisHash === undefined ? {} : { genesisHash }) });
   const report = summarize([...(run?.checks ?? []), ...extra], run?.attested ?? []);
-  if (values.json) console.log(JSON.stringify(report, null, 2));
+  if (values.json) sayJson(report);
   else print(report);
   process.exit(EXIT[report.verdict]);
 }
 
-await main();
+// An error nothing above expected is written like every other line, because its message can quote the input. It is a fault
+// in this tool and says nothing about the ledger, so the exit code is could_not_check, never the one that means mismatch.
+await main().catch((e: unknown) => {
+  const head = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
+  say(`verify.ts stopped on an error it did not expect, which is a fault in this tool and not a verdict on the ledger: ${head}`, "err");
+  const frames = e instanceof Error && typeof e.stack === "string" && e.stack.startsWith(head) ? e.stack.slice(head.length) : "";
+  for (const frame of frames.split("\n")) if (frame.trim() !== "") say(frame, "err");
+  say("Next step: run the other verifier on the same input, and report the lines above with the input that caused them", "err");
+  process.exit(EXIT.could_not_check);
+});

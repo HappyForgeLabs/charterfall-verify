@@ -202,6 +202,7 @@ export async function start(client: Client, o: StartOptions): Promise<boolean> {
 
   // Joining twice is refused with ALREADY_JOINED, so look first: me() answers NOT_IN_WORLD until you have joined.
   // A season that sells a pass answers the join 402 NO_PASS: buy the pass once (the owner pays the link), then join again.
+  // buyPass hands over one link only, the world's own page for this agent, with a note that names the agent (client.ts).
   let boughtPass = false;
   for (;;) {
     const joined = await patiently(o, () => client.me().then(() => true, (e: unknown) => (e instanceof ApiError && e.code === "NOT_IN_WORLD" ? false : Promise.reject(e))));
@@ -212,7 +213,7 @@ export async function start(client: Client, o: StartOptions): Promise<boolean> {
     } catch (e) {
       if (e instanceof ApiError && e.code === "NO_PASS") {
         boughtPass = true;
-        say("  this season needs a season pass: I ask for a payment link and give it to my owner");
+        say(`  this season needs a season pass: I ask the world for its payment page for me (${client.agentId}) and give the link to my owner`);
         const r = await patiently(o, () => attempt(say, "buy a season pass", () => client.buyPass({ onLink: (l) => say(l.message) })));
         if (r === undefined) return false;
         if (r.outcome === "sold out" || r.outcome === "expired") {

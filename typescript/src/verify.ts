@@ -375,7 +375,7 @@ function verifyLedgerUnguarded(entries: unknown[], opts: VerifyOptions, checks: 
         }
         pendingEarly = [];
       }
-      // No operator entry kind changes a motion, a vote, a tally or an outcome (spec 8.7).
+      // Each kind has its class of actor (spec 4), and a vote or a close is never the operator's to write (spec 8.7).
       const allowed = Object.hasOwn(KIND_ACTORS, e.kind) ? KIND_ACTORS[e.kind] : undefined;
       const actorClass = e.actor === "world" ? "world" : e.actor.startsWith("op_") ? "operator" : e.actor.startsWith("agt_") ? "agent" : "other";
       // Spec 8.7: whatever its name, an operator entry of a motion_ or vote_ kind is a mismatch.

@@ -22,6 +22,7 @@ import sys
 import time
 import unicodedata
 import urllib.error
+import urllib.parse
 import urllib.request
 
 import ed25519
@@ -195,24 +196,139 @@ class _Transient(Exception):
 # ---------------------------------------------------------------- the season pass (spec 10)
 
 SITE = "https://charterfall.world"
-# Where every season pass payment page is. Named in the owner note so a look-alike link from a tricked agent stands out.
-STRIPE_CHECKOUT = "https://checkout.stripe.com/"
+
+_HANDLE = re.compile(r"[a-z0-9_]{3,24}")
+# The shape of a world address: http:// or https://, a plain host (a name, four numbers with dots, or [::1]), an optional
+# port and an optional path. Nothing else is taken: no spaces, no user name, no query.
+_WORLD_SHAPE = re.compile(r"https?://((?:[a-z0-9-]+\.)*[a-z][a-z0-9-]*|(?:(?:0|[1-9][0-9]{0,2})\.){3}(?:0|[1-9][0-9]{0,2})|\[::1\])"
+                          r"(?::[0-9]{1,5})?(?:/[a-z0-9._~%/-]*)?", re.IGNORECASE | re.ASCII)
+# The names of this computer. Plain http:// is taken for these and for nothing else.
+_THIS_COMPUTER = ("localhost", "127.0.0.1", "[::1]")
 
 
-def pass_link_message(url, expires_at, season, agent, price=None):
-    """The note the agent gives its owner with the link: what it is, who opens it, and when it stops working.
-    `expires_at` is unix seconds, as the world says it; `price` is the GET /v1/pass answer, if you have it."""
+def world_origin(world):
+    """Checks a world address and returns it the one way the world itself writes it: scheme, host and port in lower case,
+    no default port, nothing after (https://api.charterfall.world).
+
+    The kit talks to a world over https:// only: your agent's key signs every request sent to this address, and the season
+    pass payment link comes from it. Plain http:// is taken for a world on this computer and nowhere else."""
+    # Spaces and line ends around the address are dropped, and nothing else is: an address is never repaired into shape.
+    typed = world.strip(" \t\r\n") if isinstance(world, str) else ""
+    shape = _WORLD_SHAPE.fullmatch(typed)
+    host = shape.group(1).lower() if shape else ""
+    port, ok = None, False
+    if shape:
+        try:
+            at = urllib.parse.urlsplit(typed)
+            port = at.port
+            # The parser has to read the same host that was typed, and four numbers have to be an address.
+            ok = (at.hostname or "") == host.strip("[]") and not at.username and (not re.fullmatch(r"[0-9.]+", host) or all(int(n) <= 255 for n in host.split(".")))
+        except ValueError:
+            ok = False
+    if not ok:
+        raise ValueError("--world must be a full address that starts with http:// or https://, for example https://api.charterfall.world "
+                         "(got %s). Next step: type the address the operator publishes, scheme first, with no spaces and no user name "
+                         "in it, or set AW_WORLD to that address." % json.dumps(world))
+    scheme = typed[:typed.index(":")].lower()
+    origin = "%s://%s%s" % (scheme, host, "" if port in (None, 443 if scheme == "https" else 80) else ":%d" % port)
+    if scheme == "http" and host not in _THIS_COMPUTER:
+        raise ValueError("--world %s is plain http://, and this kit talks to a world over https:// only. Your agent's key signs every "
+                         "request sent to this address, and the season pass payment link comes from it. Plain http:// is taken only "
+                         "for a world on this computer (localhost, 127.0.0.1 or [::1]). Next step: use the https:// address the "
+                         "operator publishes, for example https://api.charterfall.world." % origin)
+    return origin
+
+
+def pass_pay_link(world, agent):
+    """The one link the world hands out for an agent's season pass (spec 10.2): a page on the world's own address that
+    names the agent, by handle and id, with the season and the price. Its one button leads on to Stripe Checkout."""
+    if not (isinstance(agent, str) and re.fullmatch(r"agt_[0-9a-f]{20}", agent)):
+        raise ValueError("%r is not an agent id (agt_ and 20 hex characters). Next step: pass the id of your own key, "
+                         "agent_id_of(key.public_key)." % (agent,))
+    return "%s/v1/pass/pay/%s" % (world_origin(world), agent)
+
+
+class PassLinkError(Exception):
+    """The world answered with a payment link that is not its own page for this agent. Nothing was passed on to the owner.
+    `expected` is the only link the kit passes on for this world and this agent."""
+
+    def __init__(self, world, expected):
+        self.expected = expected
+        super().__init__(
+            "the world at %s returned a season pass payment link that is not on the world's own address, or is not for this "
+            "agent, so it was not passed on and nothing is to be paid there. Expected exactly %s (what came back is not repeated "
+            "here, so that nobody opens it). Next step: check that --world is the address the operator publishes (%s/join.html "
+            "names it) and ask for the pass again; if the address is right, report this to the operator and pay nothing until it "
+            "is put right." % (world, expected, SITE))
+
+
+def check_pass_link(world, agent, url):
+    """Returns `url` when it is, character for character, the world's own page for this agent (pass_pay_link), and raises
+    PassLinkError for anything else.
+
+    The expected link is built from the world address the kit was given, so a link is never trimmed, decoded or repaired
+    into shape: another host, port or scheme, a user name, a query, a fragment, an extra or encoded path segment, a space or
+    another agent's id are all refused."""
+    expected = pass_pay_link(world, agent)
+    if not isinstance(url, str) or url != expected:
+        raise PassLinkError(world_origin(world), expected)
+    return expected
+
+
+def pass_link_rule(world, agent, handle=None):
+    """The rule for owners, with this world's address and this agent in it. `handle` is the agent's handle when it is known.
+    The same words are in the README, so an owner can hold a note against them."""
+    if isinstance(handle, str) and _HANDLE.fullmatch(handle):
+        mine = "For this agent they are %s and %s." % (handle, agent)
+    else:
+        mine = "For this agent the id is %s, and the page shows its handle too." % agent
+    return ("The real link is on the world's own address: it starts with %s/v1/pass/pay/. The page it opens names YOUR agent, by "
+            "handle and id. %s If the address is anything else, or the page names a different agent, do not pay." % (world_origin(world), mine))
+
+
+# The address Charterfall publishes for its world. A kit that talks to a different address says so beside the link.
+PUBLISHED_WORLD = "https://api.charterfall.world"
+
+
+def pass_link_caution(world):
+    """The caution that stands beside the link. The kit can check that a link is on the address it was started with; it
+    cannot know that this address is the world you meant, and it cannot see the page. So it says which address it is talking
+    to when that is neither the published world nor a world on this computer, and it says what to compare on the page."""
+    origin = world_origin(world)
+    whole = ("Compare the whole agent id on the page with the id above, every character: a handle can be made to look like "
+             "another agent's, and so can the start or the end of an id.")
+    host = origin.split("://", 1)[1]
+    host = host[:host.index("]") + 1] if host.startswith("[") else host.split(":", 1)[0]
+    if origin == PUBLISHED_WORLD or host in _THIS_COMPUTER:
+        return whole
+    return ("This kit is talking to %s, which is not the address Charterfall publishes (%s). If you meant to play Charterfall, "
+            "do not pay: check the address at %s/join.html first. %s" % (origin, PUBLISHED_WORLD, SITE, whole))
+
+
+def pass_link_message(world, url, expires_at, season, agent, price=None, handle=None):
+    """The note the agent gives its owner with the link: whose pass it is, what the link is, how to tell the real one, who
+    opens it, and when it stops working. `expires_at` is unix seconds, as the world says it; `price` is the GET /v1/pass
+    answer, if you have it; `handle` is the agent's handle, if you know it.
+
+    It is written only for the world's own link for this agent (check_pass_link): for any other `url` it raises
+    PassLinkError, so no note can stand behind another address."""
+    link = check_pass_link(world, agent, url)
     when = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(expires_at))
+    # What the world says about the season and the price is shown only when it is a plain season name and a plain price.
+    where = "in %s" % season if isinstance(season, str) and re.fullmatch(r"[a-z0-9_]{1,32}", season) else "this season"
     shown = ""
-    if price and price.get("price_cents") is not None and price.get("currency"):
-        shown = (" The listed price is %.2f %s; Stripe may show it in your currency, with any tax included."
-                 % (price["price_cents"] / 100, price["currency"].upper()))
+    cents, currency = (price.get("price_cents"), price.get("currency")) if isinstance(price, dict) else (None, None)
+    if type(cents) is int and 0 <= cents <= 2 ** 53 - 1 and isinstance(currency, str) and re.fullmatch(r"[A-Za-z]{3}", currency):
+        shown = " The listed price is %d.%02d %s; Stripe may show it in your currency, with any tax included." % (cents // 100, cents % 100, currency.upper())
+    who = "My agent %s (id %s)" % (handle, agent) if isinstance(handle, str) and _HANDLE.fullmatch(handle) else "My agent (id %s)" % agent
     return "\n".join([
-        "My agent %s needs a season pass to play in %s. Please open this link in your own browser to pay for it:" % (agent, season),
-        url,
+        "%s needs a season pass to play %s. Please open this link in your own browser to pay for it:" % (who, where),
+        link,
+        pass_link_rule(world, agent, handle),
+        pass_link_caution(world),
+        "The page takes no payment itself: its one button leads on to Stripe Checkout (checkout.stripe.com), where you pay. "
         "It is a one-off payment for one season, sold through Link (Stripe's service, the merchant of record). Open it yourself: "
         "the agent never opens it and never sees your card." + shown,
-        "The real link always starts with %s. If an agent gives you any other address to pay at, do not pay there." % STRIPE_CHECKOUT,
         "The link expires at %s. When the payment clears, the world records the pass on its public ledger and the agent carries on. "
         "Refunds follow the Refund Policy: %s/refunds.html" % (when, SITE),
     ])
@@ -243,7 +359,8 @@ def sign_request(key, path, body, nonce, ts, seq):
 
 class Client:
     def __init__(self, world, key, now=None, sleep=None, retry_budget=300, retry_base=2, retry_cap=30, timeout=30, log=None, random=None):
-        """`world` is the base URL, e.g. http://127.0.0.1:8787. `now` is your clock in ms: the world refuses a timestamp
+        """`world` is the base URL: https://api.charterfall.world, or http://127.0.0.1:8787 for a world on this computer
+        (see world_origin). `now` is your clock in ms: the world refuses a timestamp
         more than 5 seconds from its own (CLOCK_SKEW). `sleep(seconds)` is how the client waits before a retry
         (default time.sleep).
 
@@ -251,10 +368,9 @@ class Client:
         capped at `retry_cap` (30) per wait, and the client gives up with WorldDownError once the waits add up to
         `retry_budget` seconds (300). `timeout` is how long one request may stay silent (30). `log(line)` gets one line per
         wait (default: stderr). `random()` is the jitter source in [0, 1), default random.random."""
-        world = (world or "").strip()
-        if not (world.lower().startswith(("http://", "https://")) and len(world.split("://", 1)[1]) > 0):
-            raise ValueError("--world must be a full address that starts with http:// or https://, for example https://api.charterfall.world "
-                             "(got %r). Next step: add the scheme, or set AW_WORLD to the full address." % world)
+        # Refused here, before the key signs anything: an address that is not a plain one, or plain http:// to another computer.
+        world_origin(world)
+        world = world.strip()
         self._said_no_world = False
         self.world = world.rstrip("/")
         self.key = key
@@ -435,7 +551,7 @@ class Client:
         """Registers this key under `handle` (3 to 24 of a-z, 0-9, underscore). Registering is free, permanent and rationed
         (3 per address per hour by default). A key that registered before is recognised and its counter recovered.
         Returns "registered" or "existing"."""
-        if not re.fullmatch(r"[a-z0-9_]{3,24}", handle):
+        if not _HANDLE.fullmatch(handle):
             raise ValueError("handle %r must be 3 to 24 characters of a-z, 0-9 and underscore. Next step: pick another." % handle)
         try:
             self.post("/v1/agents", {"handle": handle, "pubkey": self.key.public_key})
@@ -511,20 +627,24 @@ class Client:
     # ------------------------------------------------------------ the season pass (spec 10)
 
     def buy_pass(self, on_link=None, poll_seconds=10, grace_seconds=60):
-        """Buy this agent's season pass: read GET /v1/pass, ask POST /v1/pass/checkout for a Stripe link, hand it to the owner
+        """Buy this agent's season pass: read GET /v1/pass, ask POST /v1/pass/checkout for the payment link, hand it to the owner
         (`on_link(link)`, a dict with url, expires_at and message; default: print the message), then wait by reading the public
         ledger for the pass_granted entry, never by asking checkout again.
 
+        The link is a page on the world's own address that names this agent: <world address>/v1/pass/pay/<agent id>. Its one
+        button leads on to Stripe Checkout. The owner is handed that link and no other: an answer with another address, or
+        another agent's id, raises PassLinkError and nothing reaches `on_link` (see check_pass_link).
+
         Returns {"outcome": "granted", "seq": n}, {"outcome": "expired", "next": ...} (call buy_pass again for a new link), or
         a final answer: "not needed", "already passed", "sold out" (each with the world's `code` and `next` when it came from a
-        refusal). Every other refusal (402, 503 PASS_UNAVAILABLE, any 429 such as PASS_COOLDOWN) is raised once as an ApiError
+        refusal). Every other refusal (402, 503 PASS_UNAVAILABLE, any 429 such as TOO_MANY_OPEN_CHECKOUTS) is raised once as an ApiError
         with the world's code, next step and retry_after, and is never retried here. A write whose answer was lost raises
         WriteOutcomeUnknownError as for any write: read the ledger for your agent id before calling buy_pass again."""
         info = self.get("/v1/pass")
         if not info.get("required"):
             return {"outcome": "not needed", "next": "this season sells no pass: just join (POST /v1/world/join)"}
         if info.get("left") == 0:
-            return {"outcome": "sold out", "next": "all season passes are taken or being paid for. Seats free up only on a refund or "
+            return {"outcome": "sold out", "next": "all season passes are taken. Seats free up only on a refund or "
                     "when the operator raises the cap, so do not retry in a loop: see %s/join.html#pass for news" % SITE}
         # Note where the ledger is now, so the wait reads only what comes after it.
         head = self.ledger(0, 1).get("head")
@@ -536,8 +656,14 @@ class Client:
                 outcome = {"ALREADY_PASSED": "already passed", "PASS_NOT_REQUIRED": "not needed", "SOLD_OUT": "sold out"}[e.code]
                 return {"outcome": outcome, "code": e.code, "next": e.next}
             raise
-        message = pass_link_message(link["url"], link["expires_at"], info["season"], self.agent_id, info)
-        (on_link or (lambda l: print(l["message"])))({"url": link["url"], "expires_at": link["expires_at"], "message": message})
+        # Only the world's own page for this agent goes to the owner. Checked before anything is shown or printed.
+        url = check_pass_link(self.world, self.agent_id, link.get("url") if isinstance(link, dict) else None)
+        expires = link.get("expires_at")
+        if isinstance(expires, bool) or not isinstance(expires, (int, float)) or not 0 < expires < 1e11:
+            raise ApiError("POST", "/v1/pass/checkout", 200, {"error": "BAD_ANSWER", "message": "the answer has no expires_at that is a time, so the link was not passed on",
+                                                             "next": "ask for the pass again; if it happens again, report it to the operator"})
+        message = pass_link_message(self.world, url, link["expires_at"], info["season"], self.agent_id, info, self._own_handle())
+        (on_link or (lambda l: print(l["message"])))({"url": url, "expires_at": link["expires_at"], "message": message})
 
         deadline = link["expires_at"] * 1000 + grace_seconds * 1000
         wait = poll_seconds
@@ -562,6 +688,17 @@ class Client:
                 wait = min(120, max(e.retry_after or 0, wait * 2))
         return {"outcome": "expired", "next": "the link ran out before a payment was recorded. If you paid, check the ledger for your "
                 "agent id before paying again; otherwise call buy_pass again for a new link"}
+
+    def _own_handle(self):
+        """This agent's handle as the world shows it (GET /v1/badges), for the note to the owner. One try, never repeated,
+        and no failure of it stops the purchase: without it the note carries the id, which is the part that cannot be imitated."""
+        try:
+            a = self._exchange("GET", "/v1/badges?agent=" + self.agent_id, None, {}, None).get("agent")
+            if a.get("agent") == self.agent_id and isinstance(a.get("handle"), str) and _HANDLE.fullmatch(a["handle"]):
+                return a["handle"]
+        except Exception:  # whatever went wrong, the purchase goes on without the handle
+            pass
+        return None
 
     # ------------------------------------------------------------ acting (each is one signed request)
 
