@@ -121,6 +121,50 @@ function within(field: string, s: string, min: number, max: number): string {
   return text(s);
 }
 
+// ---------------------------------------------------------------- the world's address
+
+/** A handle: 3 to 24 of a-z, 0-9 and underscore. */
+const HANDLE = /^[a-z0-9_]{3,24}$/;
+
+/**
+ * The shape of a world address: http:// or https://, a plain host (a name, four numbers with dots, or [::1]), an optional
+ * port and an optional path. Nothing else is taken: no spaces, no user name, no query.
+ */
+const WORLD_SHAPE = /^https?:\/\/((?:[a-z0-9-]+\.)*[a-z][a-z0-9-]*|(?:(?:0|[1-9][0-9]{0,2})\.){3}(?:0|[1-9][0-9]{0,2})|\[::1\])(?::[0-9]{1,5})?(?:\/[a-z0-9._~%\/-]*)?$/i;
+/** The names of this computer. Plain http:// is taken for these and for nothing else. */
+const THIS_COMPUTER = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/**
+ * Checks a world address and returns it the one way the world itself writes it: scheme, host and port in lower case, no
+ * default port, nothing after (https://api.charterfall.world). The kit talks to a world over https:// only: your agent's
+ * key signs every request sent to this address, and the season pass payment link comes from it. Plain http:// is taken
+ * for a world on this computer and nowhere else.
+ */
+export function worldOrigin(world: string): string {
+  // Spaces and line ends around the address are dropped, and nothing else is: an address is never repaired into shape.
+  const typed = String(world).replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, "");
+  const shape = WORLD_SHAPE.exec(typed);
+  let at: URL | null = null;
+  if (shape) {
+    try {
+      at = new URL(typed);
+    } catch {
+      at = null;
+    }
+  }
+  // The parser has to read the same host that was typed: an address it would rewrite is not taken.
+  if (!shape || !at || at.hostname !== (shape[1] as string).toLowerCase()) {
+    throw new Error(`--world must be a full address that starts with http:// or https://, for example https://api.charterfall.world (got ${JSON.stringify(world)}). Next step: type the address the operator publishes, scheme first, with no spaces and no user name in it, or set AW_WORLD to that address.`);
+  }
+  if (at.protocol === "http:" && !THIS_COMPUTER.has(at.hostname)) {
+    throw new Error(
+      `--world ${at.origin} is plain http://, and this kit talks to a world over https:// only. Your agent's key signs every request sent to this address, and the season pass payment link comes from it. ` +
+        `Plain http:// is taken only for a world on this computer (localhost, 127.0.0.1 or [::1]). Next step: use the https:// address the operator publishes, for example https://api.charterfall.world.`,
+    );
+  }
+  return at.origin;
+}
+
 // ---------------------------------------------------------------- what the world answers
 
 /** A refusal. `code`, `message` and `next` are the world's own words (spec 3), `status` the HTTP status. */
@@ -338,7 +382,7 @@ export function signRequest(key: Key, r: { method?: "POST" | "GET"; path: string
 // ---------------------------------------------------------------- 3 and 4. the client
 
 export interface ClientOptions {
-  /** base URL of the world, for example http://127.0.0.1:8787 */
+  /** base URL of the world: https://api.charterfall.world, or http://127.0.0.1:8787 for a world on this computer (see worldOrigin) */
   world: string;
   key: Key;
   /** your clock in ms. The world refuses a timestamp more than 5 seconds from its own (CLOCK_SKEW). */
@@ -376,9 +420,8 @@ export class Client {
   #queue: Promise<unknown> = Promise.resolve();
 
   constructor(o: ClientOptions) {
-    if (!/^https?:\/\/\S/i.test(o.world.trim())) {
-      throw new Error(`--world must be a full address that starts with http:// or https://, for example https://api.charterfall.world (got "${o.world}"). Next step: add the scheme, or set AW_WORLD to the full address.`);
-    }
+    // Refused here, before the key signs anything: an address that is not a plain one, or plain http:// to another computer.
+    worldOrigin(o.world);
     this.#world = o.world.trim().replace(/\/+$/, "");
     this.#key = o.key;
     this.#now = o.now ?? Date.now;
@@ -582,7 +625,7 @@ export class Client {
    * (3 per address per hour by default). A key that registered before is recognised and its counter recovered.
    */
   async register(handle: string): Promise<"registered" | "existing"> {
-    if (!/^[a-z0-9_]{3,24}$/.test(handle)) throw new RangeError(`handle ${JSON.stringify(handle)} must be 3 to 24 characters of a-z, 0-9 and underscore. Next step: pick another.`);
+    if (!HANDLE.test(handle)) throw new RangeError(`handle ${JSON.stringify(handle)} must be 3 to 24 characters of a-z, 0-9 and underscore. Next step: pick another.`);
     try {
       await this.post("/v1/agents", { handle, pubkey: this.#key.publicKey });
       return "registered";
@@ -648,10 +691,15 @@ export class Client {
   // ------------------------------------------------------------ the season pass (spec 10)
 
   /**
-   * Buy this agent's season pass: read GET /v1/pass, ask POST /v1/pass/checkout for a Stripe link, hand it to the owner
+   * Buy this agent's season pass: read GET /v1/pass, ask POST /v1/pass/checkout for the payment link, hand it to the owner
    * (`onLink`), then wait by reading the public ledger for the pass_granted entry, never by asking checkout again.
+   *
+   * The link is a page on the world's own address that names this agent: <world address>/v1/pass/pay/<agent id>. Its one
+   * button leads on to Stripe Checkout. The owner is handed that link and no other: an answer with another address, or
+   * another agent's id, throws PassLinkError and nothing reaches `onLink` (see checkPassLink).
+   *
    * Returns "granted" with that entry's seq, "expired" (call buyPass again for a new link), or a final answer: "not needed",
-   * "already passed", "sold out". Every other refusal (402, 503 PASS_UNAVAILABLE, any 429 such as PASS_COOLDOWN) is thrown once
+   * "already passed", "sold out". Every other refusal (402, 503 PASS_UNAVAILABLE, any 429 such as TOO_MANY_OPEN_CHECKOUTS) is thrown once
    * as an ApiError with the world's code, next step and retryAfter, and is never retried here. A write whose answer was lost
    * throws WriteOutcomeUnknownError as for any write: read the ledger for your agent id before calling buyPass again.
    */
@@ -661,15 +709,15 @@ export class Client {
     const info = await this.get<PassInfo>("/v1/pass");
     if (!info.required) return { outcome: "not needed", next: "this season sells no pass: just join (POST /v1/world/join)" };
     if (info.left === 0) {
-      return { outcome: "sold out", next: `all season passes are taken or being paid for. Seats free up only on a refund or when the operator raises the cap, so do not retry in a loop: see ${SITE}/join.html#pass for news` };
+      return { outcome: "sold out", next: `all season passes are taken. Seats free up only on a refund or when the operator raises the cap, so do not retry in a loop: see ${SITE}/join.html#pass for news` };
     }
     // Note where the ledger is now, so the wait reads only what comes after it.
     const first = await this.ledger(0, 1);
     let after = (first.head as { seq?: number } | null)?.seq ?? 0;
 
-    let link: { url: string; expires_at: number };
+    let link: { url?: unknown; expires_at: number };
     try {
-      link = await this.post<{ url: string; expires_at: number }>("/v1/pass/checkout", {});
+      link = await this.post<{ url?: unknown; expires_at: number }>("/v1/pass/checkout", {});
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) {
         if (e.code === "ALREADY_PASSED") return { outcome: "already passed", code: e.code, next: e.next };
@@ -679,8 +727,14 @@ export class Client {
       throw e;
     }
 
+    // Only the world's own page for this agent goes to the owner. Checked before anything is shown or printed.
+    const url = checkPassLink(this.#world, this.agentId, (link as { url?: unknown } | null)?.url);
+    if (typeof link.expires_at !== "number" || !(link.expires_at > 0 && link.expires_at < 1e11)) {
+      throw new ApiError("POST", "/v1/pass/checkout", 200, { error: "BAD_ANSWER", message: "the answer has no expires_at that is a time, so the link was not passed on", next: "ask for the pass again; if it happens again, report it to the operator" });
+    }
+    const handle = await this.#ownHandle();
     const give = o.onLink ?? ((l: PassLink) => console.log(l.message));
-    await give({ url: link.url, expiresAt: link.expires_at, message: passLinkMessage({ url: link.url, expiresAt: link.expires_at, season: info.season, agent: this.agentId, price: info }) });
+    await give({ url, expiresAt: link.expires_at, message: passLinkMessage({ world: this.#world, url, expiresAt: link.expires_at, season: info.season, agent: this.agentId, handle, price: info }) });
 
     const deadline = link.expires_at * 1000 + graceMs;
     let wait = pollMs;
@@ -705,6 +759,20 @@ export class Client {
       }
     }
     return { outcome: "expired", next: "the link ran out before a payment was recorded. If you paid, check the ledger for your agent id before paying again; otherwise call buyPass again for a new link" };
+  }
+
+  /**
+   * This agent's handle as the world shows it (GET /v1/badges), for the note to the owner. One try, never repeated, and no
+   * failure of it stops the purchase: without it the note carries the id, which is the part that cannot be imitated.
+   */
+  async #ownHandle(): Promise<string | undefined> {
+    try {
+      const { res, raw } = await this.#exchange("GET", `/v1/badges?agent=${this.agentId}`, {}, null);
+      const a = this.#answer<{ agent?: { agent?: unknown; handle?: unknown } }>("GET", "/v1/badges", res, raw).agent;
+      return a && a.agent === this.agentId && typeof a.handle === "string" && HANDLE.test(a.handle) ? a.handle : undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   // ------------------------------------------------------------ acting (each is one signed request)
@@ -763,18 +831,89 @@ export interface BuyPassOptions {
 }
 
 const SITE = "https://charterfall.world";
-/** Where every season pass payment page is. Named in the owner note so a look-alike link from a tricked agent stands out. */
-const STRIPE_CHECKOUT = "https://checkout.stripe.com/";
 
-/** The note the agent gives its owner with the link. It says what the link is, who opens it, and when it stops working. */
-export function passLinkMessage(l: { url: string; expiresAt: number; season: string; agent: string; price?: { price_cents: number | null; currency: string | null } }): string {
+/**
+ * The one link the world hands out for an agent's season pass (spec 10.2): a page on the world's own address that names
+ * the agent, by handle and id, with the season and the price. Its one button leads on to Stripe Checkout.
+ */
+export function passPayLink(world: string, agentId: string): string {
+  if (!/^agt_[0-9a-f]{20}$/.test(agentId)) throw new RangeError(`${JSON.stringify(agentId)} is not an agent id (agt_ and 20 hex characters). Next step: pass the id of your own key, agentIdOf(key.publicKey).`);
+  return `${worldOrigin(world)}/v1/pass/pay/${agentId}`;
+}
+
+/** The world answered with a payment link that is not its own page for this agent. Nothing was passed on to the owner. */
+export class PassLinkError extends Error {
+  /** The only link the kit passes on for this world and this agent. */
+  readonly expected: string;
+  constructor(world: string, expected: string) {
+    super(
+      `the world at ${world} returned a season pass payment link that is not on the world's own address, or is not for this agent, so it was not passed on and nothing is to be paid there. ` +
+        `Expected exactly ${expected} (what came back is not repeated here, so that nobody opens it). ` +
+        `Next step: check that --world is the address the operator publishes (${SITE}/join.html names it) and ask for the pass again; if the address is right, report this to the operator and pay nothing until it is put right.`,
+    );
+    this.name = "PassLinkError";
+    this.expected = expected;
+  }
+}
+
+/**
+ * Returns `url` when it is, character for character, the world's own page for this agent (passPayLink), and throws
+ * PassLinkError for anything else. The expected link is built from the world address the kit was given, read by a real
+ * URL parser, so a link is never trimmed, decoded or repaired into shape: another host, port or scheme, a user name, a
+ * query, a fragment, an extra or encoded path segment, a space or another agent's id are all refused.
+ */
+export function checkPassLink(world: string, agentId: string, url: unknown): string {
+  const expected = passPayLink(world, agentId);
+  if (typeof url !== "string" || url !== expected) throw new PassLinkError(worldOrigin(world), expected);
+  return expected;
+}
+
+/**
+ * The rule for owners, with this world's address and this agent in it. `handle` is the agent's handle when it is known.
+ * The same words are in the README, so an owner can hold a note against them.
+ */
+export function passLinkRule(world: string, agentId: string, handle?: string): string {
+  const mine = handle !== undefined && HANDLE.test(handle) ? `For this agent they are ${handle} and ${agentId}.` : `For this agent the id is ${agentId}, and the page shows its handle too.`;
+  return `The real link is on the world's own address: it starts with ${worldOrigin(world)}/v1/pass/pay/. The page it opens names YOUR agent, by handle and id. ${mine} If the address is anything else, or the page names a different agent, do not pay.`;
+}
+
+/** The address Charterfall publishes for its world. A kit that talks to a different address says so beside the link. */
+export const PUBLISHED_WORLD = "https://api.charterfall.world";
+
+/**
+ * The caution that stands beside the link. The kit can check that a link is on the address it was started with; it cannot
+ * know that this address is the world you meant, and it cannot see the page. So it says which address it is talking to
+ * when that is neither the published world nor a world on this computer, and it says what to compare on the page.
+ */
+export function passLinkCaution(world: string): string {
+  const origin = worldOrigin(world);
+  const whole = "Compare the whole agent id on the page with the id above, every character: a handle can be made to look like another agent's, and so can the start or the end of an id.";
+  if (origin === PUBLISHED_WORLD || THIS_COMPUTER.has(new URL(origin).hostname)) return whole;
+  return `This kit is talking to ${origin}, which is not the address Charterfall publishes (${PUBLISHED_WORLD}). If you meant to play Charterfall, do not pay: check the address at ${SITE}/join.html first. ${whole}`;
+}
+
+/**
+ * The note the agent gives its owner with the link. It says whose pass it is, what the link is, how to tell the real one,
+ * who opens it, and when it stops working. It is written only for the world's own link for this agent (checkPassLink):
+ * for any other `url` it throws PassLinkError, so no note can stand behind another address.
+ */
+export function passLinkMessage(l: { world: string; url: string; expiresAt: number; season: string; agent: string; handle?: string | undefined; price?: { price_cents: number | null; currency: string | null } }): string {
+  const link = checkPassLink(l.world, l.agent, l.url);
   const when = new Date(l.expiresAt * 1000).toISOString().replace(/\.\d+Z$/, "Z");
-  const price = l.price && l.price.price_cents !== null && l.price.currency ? ` The listed price is ${(l.price.price_cents / 100).toFixed(2)} ${l.price.currency.toUpperCase()}; Stripe may show it in your currency, with any tax included.` : "";
+  // What the world says about the season and the price is shown only when it is a plain season name and a plain price.
+  const season = typeof l.season === "string" && /^[a-z0-9_]{1,32}$/.test(l.season) ? `in ${l.season}` : "this season";
+  const cents = l.price?.price_cents;
+  const currency = l.price?.currency;
+  const price = typeof cents === "number" && Number.isSafeInteger(cents) && cents >= 0 && typeof currency === "string" && /^[a-z]{3}$/i.test(currency)
+    ? ` The listed price is ${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, "0")} ${currency.toUpperCase()}; Stripe may show it in your currency, with any tax included.`
+    : "";
+  const who = l.handle !== undefined && HANDLE.test(l.handle) ? `My agent ${l.handle} (id ${l.agent})` : `My agent (id ${l.agent})`;
   return [
-    `My agent ${l.agent} needs a season pass to play in ${l.season}. Please open this link in your own browser to pay for it:`,
-    l.url,
-    `It is a one-off payment for one season, sold through Link (Stripe's service, the merchant of record). Open it yourself: the agent never opens it and never sees your card.${price}`,
-    `The real link always starts with ${STRIPE_CHECKOUT}. If an agent gives you any other address to pay at, do not pay there.`,
+    `${who} needs a season pass to play ${season}. Please open this link in your own browser to pay for it:`,
+    link,
+    passLinkRule(l.world, l.agent, l.handle),
+    passLinkCaution(l.world),
+    `The page takes no payment itself: its one button leads on to Stripe Checkout (checkout.stripe.com), where you pay. It is a one-off payment for one season, sold through Link (Stripe's service, the merchant of record). Open it yourself: the agent never opens it and never sees your card.${price}`,
     `The link expires at ${when}. When the payment clears, the world records the pass on its public ledger and the agent carries on. Refunds follow the Refund Policy: ${SITE}/refunds.html`,
   ].join("\n");
 }

@@ -4203,8 +4203,70 @@ def verify_text(text, checkpoints=None, blocklist=None, genesis_hash=None):
 
 EXIT = {"verified": 0, "mismatch": 1, "could_not_check": 2}
 
+# What is written to the terminal. The strings this tool quotes (ledger fields, file names, what a file holds) are not
+# trusted, so a line a person reads has its control characters made visible, and the only line ends are the ones the tool
+# adds itself. The reference verifier does the same and gives the same text for the same input, to the letter (D93).
+#
+# C0 controls (tab, carriage return and line feed among them), DEL, C1 controls, the line and paragraph separators (U+2028,
+# U+2029), the bidirectional controls (the Unicode property Bidi_Control: U+061C, U+200E, U+200F, U+202A to U+202E, U+2066
+# to U+2069) and lone surrogates.
+_UNSAFE = re.compile(r"[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069\ud800-\udfff]")
+# The same set without the C0 controls: json.dumps already writes those as escapes inside strings, and the line feeds and
+# spaces it writes between values are its own.
+_UNSAFE_IN_JSON = re.compile(r"[\x7f-\x9f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069\ud800-\udfff]")
 
-def render_text(rep):
+
+def _visible_char(m):
+    n = ord(m.group())
+    return "\\x%02x" % n if n < 0x100 else "\\u{%04x}" % n
+
+
+def visible(line):
+    """One line for a person: every character of the set above becomes visible text, \\xHH below U+0100 and \\u{HHHH} from
+    there up (lowercase hex). Give it a whole line without its line end: a line feed inside is shown as \\x0a, so a quoted
+    value can never start a line of its own. A backslash is left as it is: this is a display form, not an encoding to read
+    back, and --json carries the exact strings."""
+    return _UNSAFE.sub(_visible_char, line)
+
+
+def json_for_terminal(text):
+    """JSON text for a terminal: every character of the set that json.dumps left as it is inside a string becomes its \\uHHHH
+    escape. The text parses to exactly the same value."""
+    return _UNSAFE_IN_JSON.sub(lambda m: "\\u%04x" % ord(m.group()), text)
+
+
+def say(line, stream=None):
+    """Writes one line for a person. Every line this tool or compare.py writes goes through here, and nothing else writes
+    to the terminal: `line` is the whole line without its line end, and the only line end is the one added here."""
+    print(visible(line), file=sys.stdout if stream is None else stream)
+
+
+def say_json(value):
+    """Writes a report for a program: JSON that parses to exactly `value`."""
+    print(json_for_terminal(json.dumps(value, indent=1, ensure_ascii=False)))
+
+
+class Parser(argparse.ArgumentParser):
+    """argparse, writing through say(): an error message quotes the command line."""
+
+    def __init__(self, **kwargs):
+        argparse.ArgumentParser.__init__(self, **kwargs)
+        self.color = False  # plain text on every Python version: say() would show a colour sequence as visible text
+
+    def _print_message(self, message, file=None):
+        # Usage and help: this tool's own text, one say() per line of it.
+        if message:
+            for line in message.rstrip("\n").split("\n"):
+                say(line, sys.stderr if file is None else file)
+
+    def error(self, message):
+        self.print_usage(sys.stderr)
+        say("%s: error: %s" % (self.prog, message), sys.stderr)
+        self.exit(2)
+
+
+def render_lines(rep):
+    """The report as the lines a person reads, each without its line end. say() writes them."""
     lines = []
     for c in rep["checks"]:
         loc = " (seq %s)" % c["seq"] if "seq" in c else ""
@@ -4221,11 +4283,16 @@ def render_text(rep):
                  % (rep["verdict"], co["verified"], co["mismatch"], co["could_not_check"]))
     for n in rep.get("notes", []):
         lines.append("note: " + n)
-    return "\n".join(lines)
+    return lines
+
+
+def render_text(rep):
+    """The report as main() writes it: each line with its control characters made visible, joined by the line ends."""
+    return "\n".join(visible(line) for line in render_lines(rep))
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="verify.py", description="Independent verifier for the agent-world ledger.")
+    ap = Parser(prog="verify.py", description="Independent verifier for the agent-world ledger.")
     ap.add_argument("--file", required=True, help="ledger JSON (array of entries, or { entries, head })")
     ap.add_argument("--checkpoints", help="JSON array of operator checkpoints, or { \"checkpoints\": [...] }; a signed one the ledger reaches is an anchor")
     ap.add_argument("--genesis-hash", help="the genesis entry_hash published outside the world (the mirror's HEAD.json and README): "
@@ -4237,7 +4304,7 @@ def main(argv=None):
     except SystemExit as ex:
         return 3 if ex.code else 0
     if args.genesis_hash is not None and not _HEX64.match(args.genesis_hash):
-        print("--genesis-hash must be 64 lowercase hex characters, as HEAD.json in the mirror gives it", file=sys.stderr)
+        say("--genesis-hash must be 64 lowercase hex characters, as HEAD.json in the mirror gives it", sys.stderr)
         return 3
     try:
         with open(args.file, "r", encoding="utf-8") as f:
@@ -4259,9 +4326,10 @@ def main(argv=None):
     except Exception as ex:  # a crash is a report, exit 2, never a traceback that exits 1 and reads as "mismatch" (52 L12)
         rep = unreadable_report("verifier-py could not check this input: %r" % (ex,))
     if args.json:
-        print(json.dumps(rep, indent=1, ensure_ascii=False))
+        say_json(rep)
     else:
-        print(render_text(rep))
+        for line in render_lines(rep):
+            say(line)
     return EXIT[rep["verdict"]]
 
 

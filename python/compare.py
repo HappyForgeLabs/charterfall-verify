@@ -14,8 +14,10 @@ Exit 0 when everything agrees, 1 on any disagreement on the overall verdict or
 on a shared id, 3 on usage errors. Disagreements that are recorded as a SPEC
 GAP in README.md are listed in KNOWN_GAPS: they are printed, marked, and do not
 fail the run unless --strict is given.
+
+Every line is written by verify.say, which shows control characters in a file
+name or a report as visible text.
 """
-import argparse
 import glob
 import json
 import os
@@ -72,7 +74,7 @@ def compare_one(name, mine, ref):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="compare.py")
+    ap = verify.Parser(prog="compare.py")
     # In the repository the fixtures sit beside this file; in the public bundle (python/ next to fixtures/) they sit one level up.
     here_fixtures = os.path.join(HERE, "fixtures")
     ap.add_argument("--fixtures", default=here_fixtures if os.path.isdir(here_fixtures) else os.path.join(HERE, "..", "fixtures"))
@@ -83,7 +85,7 @@ def main(argv=None):
         return 3 if ex.code else 0
     files = sorted(glob.glob(os.path.join(args.fixtures, "*.report.json")))
     if not files:
-        print("no fixtures found in %s" % args.fixtures)
+        verify.say("no fixtures found in %s" % args.fixtures)
         return 3
     failed = False
     for rf in files:
@@ -98,15 +100,15 @@ def main(argv=None):
         mine = verify.verify_text(text, genesis_hash=fixture_pin(text))
         hard, known, only_mine, only_ref, shared = compare_one(name, mine, ref)
         status = "AGREE" if not hard and not known else ("KNOWN-GAP" if not hard else "DISAGREE")
-        print("%s: %s  (overall %s vs %s, %d shared ids)" % (name, status, mine["verdict"], ref["verdict"], shared))
+        verify.say("%s: %s  (overall %s vs %s, %d shared ids)" % (name, status, mine["verdict"], ref["verdict"], shared))
         for h in hard:
-            print("  DISAGREE  " + h)
+            verify.say("  DISAGREE  " + h)
         for k in known:
-            print("  known gap " + k)
+            verify.say("  known gap " + k)
         if only_mine:
-            print("  only verifier-py: " + ", ".join(only_mine))
+            verify.say("  only verifier-py: " + ", ".join(only_mine))
         if only_ref:
-            print("  only reference:   " + ", ".join(only_ref))
+            verify.say("  only reference:   " + ", ".join(only_ref))
         if hard or (known and args.strict):
             failed = True
     return 1 if failed else 0

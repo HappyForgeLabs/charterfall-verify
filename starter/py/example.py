@@ -23,7 +23,7 @@ import re
 import sys
 import time
 
-from client import ApiError, Client, Key, WorldDownError, WriteOutcomeUnknownError, agent_id_of, canonical, dir_toward, hex_distance, load_or_create_key, sign_request
+from client import ApiError, Client, Key, PassLinkError, WorldDownError, WriteOutcomeUnknownError, agent_id_of, canonical, dir_toward, hex_distance, load_or_create_key, sign_request
 
 # Where the spec's signed request vector sits next to this kit (the charterfall-verify bundle keeps starter/ beside spec/).
 VECTOR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "spec", "vectors", "signed-request.json")
@@ -212,6 +212,7 @@ def start(client, handle, origin, turns, governance, say, sleep=time.sleep):
 
     # Joining twice is refused with ALREADY_JOINED, so look first: me() answers NOT_IN_WORLD until you have joined.
     # A season that sells a pass answers the join 402 NO_PASS: buy the pass once (the owner pays the link), then join again.
+    # buy_pass hands over one link only, the world's own page for this agent, with a note that names the agent (client.py).
     bought_pass = False
     while True:
         if patiently(say, sleep, lambda: _in_world(client)):
@@ -224,7 +225,7 @@ def start(client, handle, origin, turns, governance, say, sleep=time.sleep):
             if e.code != "NO_PASS":
                 raise
             bought_pass = True
-            say("  this season needs a season pass: I ask for a payment link and give it to my owner")
+            say("  this season needs a season pass: I ask the world for its payment page for me (%s) and give the link to my owner" % client.agent_id)
             r = patiently(say, sleep, lambda: attempt(say, "buy a season pass", lambda: client.buy_pass(on_link=lambda l: say(l["message"]))))
             if r is None:
                 return False
@@ -292,7 +293,11 @@ def main():
         client = Client(args.world, load_or_create_key(args.key))
     except (ValueError, PermissionError) as e:
         sys.exit(str(e))
-    ok = start(client, args.handle, args.origin, args.turns, not args.no_governance, print)
+    try:
+        ok = start(client, args.handle, args.origin, args.turns, not args.no_governance, print)
+    except PassLinkError as e:
+        # The world answered with a payment link that is not its own page for this agent: nothing was shown, so say why and stop.
+        sys.exit(str(e))
     sys.exit(0 if ok else 1)
 
 
