@@ -3158,7 +3158,7 @@ and writes nothing:
 | `title`, then `text`, pass the text rules, and hold no address the server policy of 12.2 refuses | 422 `TEXT_REFUSED` with `field` and `rule`, as in 12.1 (the length rule also covers the 10 code point minimum of `text`), or 422 `ADDRESS_REFUSED` with `field` and `address`, as in 12.2 |
 | a named `seq` is at most the ledger head | 404 `UNKNOWN_SEQ` |
 | the claimed agent is not a house agent (declared, retired, or on the operator's list) | 403 `HOUSE_AGENT` |
-| the world holds fewer reports than its stored cap | 503 `REPORTS_FULL` |
+| the world holds fewer reports than its stored cap | 409 `REPORTS_FULL`, with no `Retry-After` |
 | the limits below have room, except the per agent limit (it is judged only for a request that proves the agent, below) | 429 `REPORT_LIMITED` with `Retry-After` |
 
 Then, for a request whose signature, nonce and seq pass the checks of section 3
@@ -3181,7 +3181,9 @@ on top of the 500, a reserve of a quarter of it (125 by default) that only an ag
 with no report in the last 24 hours may take, so agents that have used up the open
 limit cannot close the channel to one that has not reported. The world also keeps
 at most **20,000 reports in all** (`AW_REPORTS_MAX_STORED`, 1 to 1,000,000): past
-that, `503 REPORTS_FULL` until the operator makes room.
+that, `409 REPORTS_FULL` until the operator makes room. It is the state of the
+world, not a fault and not a rate: no wait is named, and a client should not
+retry in a loop.
 
 ### 13.2 A report, and who sees what
 
@@ -3416,8 +3418,9 @@ to another host (OPA-02).
 
 ### 14.4 Audit
 
-Every request to a configured API, accepted or refused, the nonce route
-included, writes exactly one line to the server log:
+Every request to a configured API that the API's rate limit (14.2) admits,
+accepted or refused, the nonce route included, writes exactly one line to the
+server log:
 
 ```
 OPERATOR_REQUEST <op> <outcome> key=<first 8 characters of the admin public key> seq=<n>
@@ -3435,6 +3438,22 @@ signature, so only `NONCE_REQUEST_REUSED` and `RATE_LIMITED` after it name the
 key), and `seq` is `-` until then; an issued nonce names its key. No header value, reason, agent id or report text ever
 reaches the line.
 
+A request the rate limit itself refuses (`429 RATE_LIMITED`, over the bucket of
+14.2) writes no line of its own: nothing of it was read. The server counts
+those requests, for every address together, and writes
+
+```
+OPERATOR_RATE_LIMITED count=<n> window_ms=<n>
+```
+
+where `count` is the number refused since the previous such line and
+`window_ms` is the rate window (60000). The first refusal after a quiet window
+is written at once (`count=1`); while refusals go on, one line is written at
+the end of each window, and none after a window without one. So an address
+writes at most as many `OPERATOR_REQUEST` lines as the limit admits requests,
+20 a minute, and the limit's own refusals add at most one line a window for
+all addresses together.
+
 **One notice per act** (D43). When
 `AW_OPERATOR_NOTIFY_TOPIC_ARN` is set (on AWS, to the alarm topic), the server
 publishes one SNS message per `accepted` line, after answering: the op, the
@@ -3444,8 +3463,10 @@ never fails or undoes the act; it logs one line
 `OPERATOR_NOTIFY_FAILED <op> key=<8> seq=<n> <the SNS error and a next step>`.
 Unset (local runs, tests), nothing is published. On AWS, metric filters also
 email for an `OPERATOR_NOTIFY_FAILED` line, for more than 20 `refused` lines
-in five minutes, and, as a backup only, when `accepted` lines begin (an alarm
-emails on a change of state, so it does not count acts)
+in five minutes (counted apart, as two alarms: the lines with `key=unknown`,
+and the lines that name a configured key), and, as a backup only, when
+`accepted` lines begin (an alarm emails on a change of state, so it does not
+count acts)
 (infra/world/alarms_operator.tf).
 The control socket writes no such line; whoever can open it is already inside
 the task.
